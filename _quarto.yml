@@ -22,10 +22,6 @@ website:
             href: mp01.qmd
           - text: "Mini-Project 2"
             href: mp02.qmd
-          - text: "Mini-Project 3"
-            href: mp03.qmd
-          - text: "Mini-Project 4"
-            href: mp04.qmd
       - text: Group Project
         menu:
           # - href: https://LINK-TO-SUMMARY-REPORT
