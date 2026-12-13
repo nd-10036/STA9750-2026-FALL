@@ -1,0 +1,1882 @@
+---
+title: "Commercial vs. Government Launch Reliability: How the Gap Changed, 2000-2025"
+author: "Nastassjia Durand"
+date: "2026-12-17"
+engine: knitr
+format:
+  html:
+    code-fold: true
+    code-summary: "Show code"
+    code-tools: true
+    toc: true
+    toc-depth: 4
+---
+
+```{=html}
+<style>
+h4 {
+  background-color: #F5F2E9;
+  border-left: 6px solid #14213D;
+  color: #14213D;
+  font-weight: bold;
+  font-size: 1.05rem;
+  padding: 0.6em 1em;
+  border-radius: 4px;
+  margin: 1.5em 0 1em 0;
+}
+
+.html-widget, figure {
+  margin-bottom: 1.5em;
+}
+
+/* Hide the row-selection checkboxes in Observable tables */
+form[class*="-table"] :is(td, th):has(> input[type="checkbox"]) {
+  display: none;
+}
+</style>
+```
+
+```{r}
+#| label: setup
+#| message: false
+#| code-summary: "Show setup code"
+library(tidyverse)
+library(here)
+library(gt)
+library(scales)
+library(gtExtras)
+library(ggiraph)
+
+# Team Rocket palette (from the mid-semester check-in slides)
+rocket_dark   <- "#071B29"
+rocket_navy   <- "#14213D"
+rocket_orange <- "#E07B39"
+rocket_accent <- "#F78A20"
+rocket_cream  <- "#F5F2E9"
+rocket_grey   <- "#7B8292"
+
+# Sector colors: orange vs navy
+sector_colors <- c(
+  commercial = rocket_orange,
+  government = rocket_navy,
+  unknown    = rocket_grey
+)
+
+# gt tables: navy title, orange column labels, orange accent borders
+rocket_theme <- function(tbl) {
+  tbl |>
+    tab_options(
+      table.background.color = "white",
+      heading.background.color = rocket_navy,
+      column_labels.background.color = rocket_orange,
+      table.border.top.color = rocket_accent,
+      table.border.top.width = px(4),
+      table.border.bottom.color = rocket_navy,
+      source_notes.font.size = px(11)
+    ) |>
+    tab_style(
+      style = cell_text(color = "white", weight = "bold"),
+      locations = list(
+        cells_title(groups = c("title", "subtitle")),
+        cells_column_labels()
+      )
+    )
+}
+
+# ggplot charts: cream background, navy text (for Analysis 1 onward)
+ggplot_theme_rocket <- function() {
+  theme_minimal(base_size = 12) +
+    theme(
+      plot.background = element_rect(fill = rocket_cream, color = NA),
+      panel.background = element_rect(fill = rocket_cream, color = NA),
+      panel.grid.minor = element_blank(),
+      panel.grid.major.x = element_blank(),
+      panel.grid.major.y = element_line(color = "#DDD8CA"),
+      text = element_text(color = rocket_dark),
+      axis.text = element_text(color = rocket_grey),
+      plot.title = element_text(face = "bold", size = 16, color = rocket_dark),
+      plot.subtitle = element_text(color = rocket_orange, face = "bold"),
+      plot.caption = element_text(color = rocket_grey, size = 8, hjust = 0),
+      plot.caption.position = "plot",
+      plot.margin = margin(10, 20, 10, 10),
+      legend.text = element_text(margin = margin(l = 5, r = 15)),
+      legend.position = "top",
+      legend.justification = "left"
+    )
+}
+```
+
+### 1/ Introduction
+
+Our Overarching Question is: *From 2000–2025, how does the reliability of launches differ between commercial and government providers, and what factors drive and help explain the difference?* Our goal is to find out:
+
+- if commercial providers are as reliable as government providers;
+- how new commercial providers change reliability (since there are a lot of new companies);
+- and whether governments (like the U.S.), which have increasingly been buying launches from commercial providers, can rely on commercial providers.
+
+For this analysis, we examine the question: *How has the reliability gap between commercial and government launches changed from 2000 to 2025, and are the shifts associated with specific countries or with new providers entering the market?*
+
+We first examine the yearly gap across the time range 2000-2025 to see how the gap moves (grows, shrinks or flips). Then, we examine the factors that could affect the gap. For that, we test two hypotheses to see what could explain the change in reliability between government and commercial launches:
+
+1. Countries (H1)
+2. New providers (H2)
+
+Finally, we check the robustness of our results with five sub-checks: removing SpaceX, changing how many early launches count, testing LL2 success labels using GCAT, removing suborbital launches, and using bootstrap confidence intervals. 
+
+### 2/ Data Acquisition and Cleaning
+
+#### 2.1 Two public sources
+
+We base our analysis on two sources:
+
+1. Launch Library 2 (LL2) - a free 2.3.0 production API run by The Space Devs, a community that wants to make spaceflight data open to everyone, found [here](https://ll.thespacedevs.com/docs). We use 3 endpoints: `/launches/`, `/launcher_configurations/`, `/agencies/` and 2 lookup tables `/config/launch_statuses/` and `/config/agency_types/` (7 tables).
+2. GCAT - a catalog created by Jonathan McDowell (an astrophysicist), found on [planet4589.org](https://planet4589.org/) and distributed as a free TSV (October 24, 2026 snapshot). GCAT serves as an independent cross-check of our data.
+
+::: {.callout-note title="The two sources at a glance" icon=false}
+
+```{r}
+#| label: sources-table
+#| code-summary: "Show sources table code"
+sources_tbl <- tribble(
+  ~aspect,       ~ll2,                                                                 ~gcat,
+  "What",        "The Space Devs' free launch API (v2.3.0): 5 endpoints, 7 tables",   "J. McDowell's catalog (planet4589.org): free TSV, Oct. 24, 2026 snapshot",
+  "Contains",    "One row per launch: date, outcome, provider and sector, rocket, mission, orbit, launch site",
+                 "Official launch tag, date, rocket type, launch code (flight type, outcome), failure code, service code",
+  "Fit",         "Direct fit for our OQ and SQs: sector, outcome and rocket for every launch; three outcome levels",
+                 "Independent catalog to cross-check LL2 outcomes and catch errors; failure codes with details",
+  "Limitations", "Recording: missing orbit/mission type, undescribed failures. Sampling: partial suborbital coverage. Classification: sector = provider's current type",
+                 "Recording: some unknown failure codes. Definitions: judges the rocket, not the mission; service code differs from our sector. Sampling: partial suborbital coverage"
+)
+
+sources_tbl |>
+  gt() |>
+  tab_header(
+    title = "Two Public Data Sources",
+    subtitle = "Launch Library 2 as the main source, GCAT as an independent cross-check"
+  ) |>
+  cols_label(aspect = "", ll2 = "Launch Library 2 (main)", gcat = "GCAT (secondary)") |>
+  tab_style(style = cell_text(weight = "bold"), locations = cells_body(columns = aspect)) |>
+  cols_width(aspect ~ px(110), everything() ~ px(330)) |>
+  tab_source_note("Sources: The Space Devs, ll.thespacedevs.com; J. McDowell, planet4589.org/space/gcat (CC-BY)") |>
+  rocket_theme()
+```
+
+:::
+
+#### 2.2 Loading the data
+
+The LL2 production API has a rate limit of 15 requests/hour. A full pull takes hours, so we decide to leverage cached data loaded in 3 fallback layers:
+
+1. Local copy
+2. Temporary public data repo (found at [STA9750-launch-reliability-data](https://github.com/nd-10036/STA9750-launch-reliability-data))
+3. Rebuild from the API (team scripts 01-03)
+
+The import code lives in the group project's shared public repo (found at [STA9750-launch-reliability](https://github.com/Christopher-Orellana/STA9750-launch-reliability/tree/main/scripts)).
+
+We add a check in the loading code to confirm that every row is a unique launch.
+
+```{r}
+#| label: team-pipeline
+#| code-summary: "Show API fallback code (team pipeline)"
+
+TEAM_REPO <- "https://github.com/Christopher-Orellana/STA9750-launch-reliability"
+
+#' Rebuild the team data from the LL2 API (layer 3)
+#' Only runs if the data is neither local nor in the public data repo
+#' Slow: the LL2 rate limit (15 requests/hour) makes a full pull take hours
+#' Downloads the team repo (scripts + R/ helpers) and runs, in order:
+#'   01_pull_data.R            downloads the LL2 tables (API)
+#'   02_build_master_tables.R  builds the master file
+#'   03_join_gcat.R            downloads GCAT and joins it
+#' Returns the folder where the team repo was unzipped
+run_team_pipeline <- function() {
+  zip_file <- file.path(tempdir(), "team_repo.zip")
+  download.file(paste0(TEAM_REPO, "/archive/refs/heads/main.zip"), zip_file, mode = "wb")
+  unzip(zip_file, exdir = tempdir())
+  root <- file.path(tempdir(), "STA9750-launch-reliability-main")
+
+  for (script in c("01_pull_data.R", "02_build_master_tables.R", "03_join_gcat.R")) {
+    callr::rscript(file.path(root, "scripts", script), wd = root)
+  }
+  root
+}
+```
+
+```{r}
+#| label: load-data
+#| message: false
+#| code-summary: "Show data loading code"
+
+DATA_URL  <- "https://raw.githubusercontent.com/nd-10036/STA9750-launch-reliability-data/main/"  # temporary public data repo
+local_dir <- here("data", "project")
+
+#' Load one team data file
+#' 1) local copy, 2) temporary public data repo, 3) rebuild from the API.
+#' @param file_name the CSV name, e.g. "master_launches_2000_2025_gcat.csv"
+get_launch_file <- function(file_name) {
+  local_path <- file.path(local_dir, file_name)
+  dir.create(local_dir, recursive = TRUE, showWarnings = FALSE)
+
+  # Layer 1: local copy
+  if (file.exists(local_path)) {
+    return(read_csv(local_path, show_col_types = FALSE))
+  }
+
+  # Layer 2: public data repo (saved locally for next time)
+  from_github <- tryCatch(
+    read_csv(paste0(DATA_URL, file_name), show_col_types = FALSE),
+    error = \(e) NULL
+  )
+  if (!is.null(from_github)) {
+    write_csv(from_github, local_path)
+    return(from_github)
+  }
+
+  # Layer 3: rebuild from the API, then copy the requested file here
+  message("Data repo not reachable, rebuilding from the API (slow)")
+  root  <- run_team_pipeline()
+  built <- list.files(file.path(root, "data", "processed"),
+                      pattern = paste0("^", file_name, "$"),
+                      recursive = TRUE, full.names = TRUE)
+  if (length(built) == 0) stop("File not produced by the team pipeline: ", file_name)
+  file.copy(built[1], local_path)
+  read_csv(local_path, show_col_types = FALSE)
+}
+
+LAUNCHES <- get_launch_file("master_launches_2000_2025_gcat.csv") |>
+  mutate(year = year(launch_date))
+
+# Checks: one row per launch, no duplicate IDs
+stopifnot(
+  nrow(LAUNCHES) == 2959,
+  n_distinct(LAUNCHES$launch_id) == nrow(LAUNCHES)
+)
+```
+
+The loaded file has **`r scales::comma(nrow(LAUNCHES))`** launches and **`r ncol(LAUNCHES)`** columns.
+
+#### 2.3 Joining LL2 and GCAT
+
+```{r}
+#| label: join-calc
+#| code-summary: "Show join summary calculation"
+
+# Match rate by launch type (Launch_Tag is NA when no GCAT match was found)
+join_by_type <- LAUNCHES |>
+  mutate(type = if_else(is_suborbital, "Suborbital", "Orbital")) |>
+  summarize(launches = n(), matched = sum(!is.na(Launch_Tag)), .by = type)
+
+join_summary <- join_by_type |>
+  bind_rows(
+    join_by_type |>
+      summarize(type = "Total", launches = sum(launches), matched = sum(matched))
+  ) |>
+  mutate(share = matched / launches)
+
+# Named values for the text
+n_matched     <- join_summary$matched[join_summary$type == "Total"]
+n_total       <- join_summary$launches[join_summary$type == "Total"]
+n_orb_matched <- join_summary$matched[join_summary$type == "Orbital"]
+n_orb         <- join_summary$launches[join_summary$type == "Orbital"]
+n_sub_matched <- join_summary$matched[join_summary$type == "Suborbital"]
+n_sub         <- join_summary$launches[join_summary$type == "Suborbital"]
+share_sub     <- join_summary$share[join_summary$type == "Suborbital"]
+```
+
+We chose to join the two sources to first conduct a cross-check with an independent catalog (and check for potential errors) and second get details on the failures. As LL2 provides 3 outcomes (success, partial failure and failure), GCAT adds granularity with a code indicating the reason for the failure. 
+
+Below is a diagram outlining the join steps and outcome:
+
+![How we joined LL2 and GCAT (adapted from our mid-semester check-in)](images/gcat_join_process.png){fig-alt="Flow diagram: LL2 and GCAT launches matched in three steps (exact ID, same day, manual review) into one master file that keeps every LL2 launch, with what GCAT adds." width=100%}
+
+```{r}
+#| label: join-summary
+#| code-summary: "Show join summary table code"
+join_summary |>
+  gt() |>
+  tab_header(
+    title = "Join Summary Table - LL2 and GCAT",
+    subtitle = "GCAT covers suborbital launches less fully"
+  ) |>
+  cols_label(type = "Launch Type", launches = "LL2 Launches",
+             matched = "Matched in GCAT", share = "Match Rate") |>
+  fmt_number(c(launches, matched), decimals = 0) |>
+  fmt_percent(share, decimals = 2) |>
+  tab_source_note("Sources: Launch Library 2 (The Space Devs); GCAT (J. McDowell, planet4589.org, CC-BY)") |>
+  rocket_theme()
+```
+
+We matched **`r scales::comma(n_matched)`** total launches, out of **`r scales::comma(n_total)`** LL2 launches, **`r scales::comma(n_orb_matched)`** of **`r scales::comma(n_orb)`** orbital launches, and **`r n_sub_matched`** of **`r n_sub`** suborbital launches. The counts for each join step (2,690, 192, 31) come from the `03_join_gcat.R` script (see the "Show GCAT join code" button below).
+  
+The GCAT join revealed three LL2 errors: Pegasus ST-5 (2006) is counted twice in LL2 (removed), a wrong designator where H3 / Michibiki 5 carried a Long March 12A’s ID (excluded from exact match) and a wrong date (the Pegasus duplicate had Mar 28 instead of Mar 22).
+
+```{r}
+#| label: gcat-join-code
+#| eval: false
+#| code-summary: "Show GCAT join code (scripts/03_join_gcat.R, run in the team pipeline)"
+
+# This chunk shows the GCAT join script for reference
+# It runs only inside the team repository (layer 3 of the loading code).
+
+# 03_join_gcat.R
+# Purpose: match LL2 launches to GCAT (J. McDowell) in 3 steps:
+#          1) exact designator, 2) same UTC day with a single candidate,
+#          3) manual review (31 launches, each with a note).
+# Input:   master_launches_2000_2025.csv (built by 02_build_master_tables.R)
+#          GCAT launch.tsv (downloaded here if missing)
+# Run:     after scripts 01 and 02, from the open RStudio project
+# Output:  master_launches_2000_2025_gcat.csv (one row per LL2 launch)
+#          gcat_lookup.csv (launch_id -> GCAT Launch_Tag)
+#          ll2_corrections.csv (LL2 rows changed or dropped, with reasons)
+# Note:    manual matches were checked against the GCAT snapshot of
+#          2026-10-24. A fresh download may differ slightly; the checks
+#          below stop the script if a manual tag no longer exists.
+# Data credit: GCAT, J. McDowell, planet4589.org/space/gcat (CC-BY)
+
+library(tidyverse)
+library(here)
+here::i_am("scripts/03_join_gcat.R")
+
+# ---- Paths ----
+# Same folder where 02_build_master_tables.R saves the master file
+out_dir     <- here("data", "processed", "combined_launch_tables")
+ll2_file    <- here(out_dir, "master_launches_2000_2025.csv")
+ll2_manifest <- here(out_dir, "master_manifest.csv")
+gcat_dir    <- here("data", "raw", "gcat")
+gcat_file   <- here(gcat_dir, "gcat_launch.tsv")
+out_joined  <- here(out_dir, "master_launches_2000_2025_gcat.csv")
+out_lookup  <- here(out_dir, "gcat_lookup.csv")
+out_fixes   <- here(out_dir, "ll2_corrections.csv")
+
+dir.create(gcat_dir, recursive = TRUE, showWarnings = FALSE)
+dir.create(out_dir,  recursive = TRUE, showWarnings = FALSE)
+
+# ---- LL2 input and corrections ----
+# Same safety rule as script 02: only build from a complete, unchanged master.
+# master_manifest.csv is written by 02 only when it finishes.
+if (!file.exists(ll2_manifest)) {
+  stop("No master manifest. Run scripts/02_build_master_tables.R first.")
+}
+master_manifest <- read_csv(ll2_manifest, show_col_types = FALSE)
+expected_md5 <- master_manifest$md5[master_manifest$file == "master_launches_2000_2025.csv"]
+if (length(expected_md5) != 1 || unname(tools::md5sum(ll2_file)) != expected_md5) {
+  stop("master_launches_2000_2025.csv is missing or changed since script 02. Rerun script 02.")
+}
+
+launches_raw <- read_csv(ll2_file, show_col_types = FALSE)
+
+# Corrections log: every LL2 row we change or drop, with the reason
+ll2_corrections <- tribble(
+  ~launch_id,                             ~action,   ~reason,
+  "b364f80f-2044-4d6d-aefa-c16c58bd7774", "dropped", "Duplicate of Pegasus XL / ST-5 (2006). Kept 9f603738..., which has the real date (2006-03-22) and designator 2006-008, confirmed with GCAT",
+  NA_character_,                          "tag excluded from exact join", "H3 / Michibiki 5 (Dec 2025) carries designator 2025-308, which belongs to a Long March 12A in GCAT"
+)
+
+launches <- launches_raw |>
+  filter(!launch_id %in% ll2_corrections$launch_id[ll2_corrections$action == "dropped"]) |>
+  mutate(
+    launch_date   = as_date(net),   # not ymd_hms: keeps midnight launches
+    is_suborbital = orbit_name %in% "Suborbital" |
+      mission_type %in% c("Suborbital", "Tourism"),
+    is_earth      = launch_body_name %in% "Earth"
+  )
+
+stopifnot(nrow(launches) == nrow(launches_raw) - 1)
+
+# ---- GCAT download ----
+# Downloaded only if the file is missing
+if (!file.exists(gcat_file)) {
+  download.file("https://planet4589.org/space/gcat/tsv/launch/launch.tsv",
+                gcat_file, mode = "wb")
+}
+
+# The header line starts with "#"; read it separately, then skip comment lines
+first_lines <- readLines(gcat_file, n = 5)
+gcat_header <- first_lines[1] |> str_remove("^#") |> str_split_1("\t")
+n_skip      <- sum(str_starts(first_lines, "#"))
+
+gcat <- read_tsv(gcat_file, col_names = gcat_header, skip = n_skip,
+                 col_types = cols(.default = "c"), quote = "")
+
+# ---- GCAT clean ----
+gcat_clean <- gcat |>
+  mutate(
+    gcat_date    = ymd(str_extract(Launch_Date, "^\\d{4} \\w{3} +\\d{1,2}")),
+    # LaunchCode: 1st letter = type of flight (O orbital, S suborbital, D deep space...)
+    #             2nd letter = outcome (S success, F failure)
+    # Inferred from the data and GCAT's success page; to verify in lcols.html
+    gcat_outcome = case_when(
+      str_sub(LaunchCode, 2, 2) == "S" ~ "success",
+      str_sub(LaunchCode, 2, 2) == "F" ~ "failure"
+    ),
+    gcat_is_failure_tag = str_detect(Launch_Tag, "-F")
+  ) |>
+  select(Launch_Tag, gcat_date, LV_Type, LaunchCode, gcat_outcome,
+         FailCode, gcat_service = Group, gcat_is_failure_tag)
+
+# ---- Join step 1: exact designator ----
+match_step1 <- launches |>
+  filter(!is.na(launch_designator)) |>
+  # LL2 error: the H3 / Michibiki 5 failure carries 2025-308,
+  # which in GCAT is a Long March 12A launch (see ll2_corrections)
+  filter(!(launch_designator == "2025-308" &
+             str_detect(rocket_name_reported, "H3"))) |>
+  inner_join(gcat_clean, by = c("launch_designator" = "Launch_Tag")) |>
+  select(launch_id, Launch_Tag = launch_designator)
+
+# ---- Join step 2: same UTC day, single candidate ----
+unmatched <- launches |> anti_join(match_step1, by = "launch_id")
+
+candidates <- unmatched |>
+  inner_join(gcat_clean |> filter(!Launch_Tag %in% match_step1$Launch_Tag),
+             by = c("launch_date" = "gcat_date"),
+             relationship = "many-to-many") |>
+  add_count(launch_id, name = "n_candidates")
+
+# Wrong rocket despite a single candidate that day:
+# MOMO v0 -> Hwasong-11Ga, Starship Prototype -> Topol'-E
+wrong_matches <- c("2019-M02", "2019-S35")
+
+match_step2 <- candidates |>
+  filter(n_candidates == 1, !Launch_Tag %in% wrong_matches) |>
+  select(launch_id, Launch_Tag)
+
+# ---- Manual candidates (exploration, already done) ----
+# Used once to build match_manual below: orbital launches still unmatched,
+# crossed with GCAT launches within 3 days. Not needed for the output.
+run_manual_review <- FALSE
+
+if (run_manual_review) {
+  to_check <- launches |>
+    filter(!is_suborbital) |>
+    anti_join(bind_rows(match_step1, match_step2), by = "launch_id")
+
+  manual_candidates <- to_check |>
+    select(launch_id, launch_date, launch_name, rocket_name_reported, outcome) |>
+    cross_join(
+      gcat_clean |>
+        filter(!Launch_Tag %in% c(match_step1$Launch_Tag, match_step2$Launch_Tag)) |>
+        select(Launch_Tag, gcat_date, LV_Type, LaunchCode)
+    ) |>
+    filter(abs(as.numeric(gcat_date - launch_date)) <= 3) |>
+    arrange(launch_date, gcat_date)
+
+  write_csv(manual_candidates, here(out_dir, "gcat_manual_candidates.csv"))
+}
+
+# ---- Join step 3: manual matches ----
+# Reviewed by hand from gcat_manual_candidates.csv.
+# Rule: same rocket (LL2 name vs GCAT LV_Type), same or nearby date, same outcome.
+match_manual <- tribble(
+  ~launch_id,                             ~Launch_Tag, ~match_note,
+  "5195b5e3-2e8f-46d2-91d2-1d187faa2419", "2000-F02",  "Zenit-3SL, ICO F1 failure",
+  "5c5da2d3-7e9e-4dc1-a4d7-a524531d40e6", "2000-F03",  "Tsiklon-3 failure",
+  "9ddcb285-f111-4f90-8e76-d7a703c40848", "2001-U01",  "Taurus 2110 = Minotaur-C 2110, OrbView-4",
+  "5ec966fd-6feb-4f07-894c-17c8ccb852ab", "2002-F02",  "Soyuz-U-PVB, Foton-M1",
+  "05cc2e97-f0d5-45a4-bfd6-f60ae8fe4729", "2002-F03",  "Ariane 5 ECA maiden flight",
+  "b79acbdb-9ef2-4783-ab17-8874811a979b", "2005-F04",  "Kaituozhe-1 = KT-1",
+  "eed27674-7719-42f3-9c00-65cd0ee96afd", "2005-F01",  "Molniya-M = Molniya 8K78M (same day as Volna)",
+  "f49d890e-09a1-4627-91fd-ac4884a5bd51", "2005-F02",  "Volna, Cosmos-1 (same day as Molniya)",
+  "9a50023f-07fe-45ac-9ac6-7fb6b5ea970d", "2007-F02",  "Falcon 1 DemoSat",
+  "3f3c6a26-33e9-4bfc-8606-a7f3bce71246", "2010-F03",  "Proton-M/DM-3, Glonass-M",
+  "abeb23a1-ee77-433a-abd5-7da5e338f9d6", "2011-F04",  "Soyuz-2-1B, Meridian 5",
+  "d8f30f66-6e15-4f27-ac52-c5d532b9addd", "2012-F02",  "Safir, May 2012",
+  "04073b47-8f05-404c-9435-6762138b99ca", "2012-F03",  "Safir, Sep 2012",
+  "2e6be816-fd8a-44e3-8ace-b78658db9ba2", "2013-F02",  "Proton-M/DM-3, Uragan-M",
+  "f802155a-6816-4ed5-9c1c-a4ebc43df820", "2016-F01",  "Long March 4C = Chang Zheng 4C, Gaofen 10",
+  "decf3c30-a1af-46dd-a016-559af24e259b", "2017-F01",  "SS-520-4 = SS-520",
+  "c1d2ea04-0884-4cff-82f6-a7a408e6b5ab", "2017-S112", "Simorgh; GCAT classes it as a suborbital test (TF)",
+  "f7dce879-b3ff-40dd-aa23-0c1162ab203d", "2017-F05",  "Soyuz-2-1B, Meteor-M 2-1",
+  "62267793-5458-4202-aefa-cea4cf12e113", "2018-F01",  "Soyuz-FG, Soyuz MS-10 crew abort",
+  "4a35280f-2665-4d3a-89cc-8d520c72edc0", "2018-F02",  "Zhuque-1",
+  "9e4da066-b31e-490d-9ade-fe52cf0bd114", "2019-F01",  "Simorgh, Payam",
+  "8e87b56f-70e3-4874-a09f-a0586d11280a", "2019-F03",  "OS-M1",
+  "38ed8ff1-0335-4e68-9dd4-925c76ad01ed", "2020-F07",  "Astra Rocket 3.1 (same day as Kuaizhou)",
+  "6f3ece0b-7a3c-4e75-94cb-5a0e6bc71b71", "2020-F08",  "Kuaizhou-1A (same day as Astra)",
+  "d9486816-bb61-4b16-bcfa-0d1e9ba40696", "2020-U01",  "Vega, SEOSAT-Ingenio",
+  "397c50c5-8a2b-4ca5-807d-8911c14b7126", "2021-F06",  "GSLV Mk II, EOS-03",
+  "1f79ce8e-dabc-4287-bb59-2a40f567c4e4", "2021-F09",  "Nuri first flight",
+  "25d652f7-7e20-42d5-967e-b8e01305746c", "2023-F04",  "Terran 1",
+  "bc6530e6-f53e-4621-8336-3838403737d9", "2025-F07",  "Zhuque-2E",
+  "a81fcb21-ed57-47ef-ab57-33ddd9c6ffcd", "2025-F09",  "HANBIT-Nano (same day as Long March 12A)",
+  "c7ae20f6-347c-4039-a933-0ed9b28ad4b9", "2025-308",  "Long March 12A; LL2 had this tag on the H3 row by mistake"
+  # GCAT lists it as 2016-E01 (code OE, not counted as a launch attempt).
+  # "3622669f-6e06-467a-86f3-47b56b1114c1", "2016-E01", "Falcon 9 Amos-6 pad explosion"
+)
+
+# Checks: each manual launch and tag used once; every tag exists in GCAT
+stopifnot(
+  !anyDuplicated(match_manual$launch_id),
+  !anyDuplicated(match_manual$Launch_Tag),
+  all(match_manual$Launch_Tag %in% gcat_clean$Launch_Tag)
+)
+
+# ---- Final join ----
+gcat_lookup <- bind_rows(
+  match_step1,
+  match_step2,
+  match_manual |> select(launch_id, Launch_Tag)
+)
+
+launches_gcat <- launches |>
+  left_join(gcat_lookup, by = "launch_id") |>
+  left_join(gcat_clean,  by = "Launch_Tag")
+
+# Checks: all LL2 rows kept, one row per launch, each GCAT tag used once
+stopifnot(
+  nrow(launches_gcat) == nrow(launches),
+  !anyDuplicated(launches_gcat$launch_id),
+  !anyDuplicated(na.omit(launches_gcat$Launch_Tag))
+)
+
+# ---- Summary (printed when the script is sourced) ----
+message("Matches: step 1 = ", nrow(match_step1),
+        ", step 2 = ", nrow(match_step2),
+        ", manual = ", nrow(match_manual),
+        ", total = ", nrow(gcat_lookup))
+
+# Match rate, orbital vs suborbital
+print(launches_gcat |>
+        summarise(n = n(), matched = mean(!is.na(Launch_Tag)), .by = is_suborbital))
+
+# Outcome agreement, LL2 vs GCAT
+print(launches_gcat |> count(outcome, gcat_outcome))
+
+# Sector vs GCAT service code (first part of the code; a different definition)
+print(launches_gcat |>
+        mutate(gcat_service_type = str_extract(gcat_service, "^[A-Z]+")) |>
+        count(sector, gcat_service_type))
+
+# ---- Export ----
+write_csv(launches_gcat,   out_joined)
+write_csv(gcat_lookup,     out_lookup)
+write_csv(ll2_corrections, out_fixes)
+
+message("Saved: ", out_joined)
+```
+
+#### 2.4 Measuring reliability
+
+The overall success rate uses LL2 outcomes:
+
+$$
+\text{Success rate} = \frac{\text{successes}}{\text{successes} + \text{failures} + \text{partial failures}}
+$$
+
+Based on this definition, partial failures are not counted as a success. Thus, this definition is stricter than GCAT's, which has a different definition (records only success or failure, so partial failures are recoded into one or the other, and evaluates the rocket, not the mission). Therefore, GCAT's definition can change the success rate results (and potentially the reliability gap). Later, in Section 6, we will conduct a robustness check to verify that the conclusion is not dependent on LL2's labels.
+
+**Note:** records with undefined outcomes are excluded as a rule, but all **`r scales::comma(sum(LAUNCHES$analysis_eligible))`** of **`r scales::comma(nrow(LAUNCHES))`** launches are eligible in our data set.
+
+### 3/ Data Quality and Exploration
+
+#### 3.1 Data structure
+
+In our data set, one row represents one launch. The dates range from **`r format(min(LAUNCHES$launch_date), "%B %d, %Y")`** to **`r format(max(LAUNCHES$launch_date), "%B %d, %Y")`**. 
+
+```{r}
+#| label: column-types
+#| code-summary: "Show column type counts"
+col_types <- map_chr(LAUNCHES, \(x) class(x)[1]) |> table()
+
+# Named values for the text
+n_cols  <- ncol(LAUNCHES)
+n_text  <- col_types[["character"]]
+n_num   <- col_types[["numeric"]]
+n_lgl   <- col_types[["logical"]]
+n_dates <- sum(col_types[names(col_types) %in% c("Date", "POSIXct")])
+```
+
+We note **`r n_cols`** columns, with **`r n_text`** text, **`r n_num`** numeric, **`r n_lgl`** logical and **`r n_dates`** date types. 
+
+For more details, see the full list below:
+
+::: {.callout-note title="Show the full list of columns (glimpse)" collapse="true"}
+
+```{r}
+#| label: eda-glimpse
+glimpse(LAUNCHES)
+```
+
+:::
+
+#### 3.2 Recording quality
+
+```{r}
+#| label: recording-quality
+#| code-summary: "Show missing value calculations"
+
+# Share of missing values in key columns
+miss_pad   <- mean(is.na(LAUNCHES$pad_country))
+miss_gcat  <- mean(is.na(LAUNCHES$gcat_outcome))
+miss_orbit <- mean(is.na(LAUNCHES$orbit_name) | is.na(LAUNCHES$mission_type))
+
+# Failures without a written description
+failures      <- LAUNCHES |> filter(outcome %in% c("failure", "partial_failure"))
+n_failures    <- nrow(failures)
+n_fail_no_desc <- sum(is.na(failures$failure_description))
+```
+
+For this SQ2, we select key columns relevant to the analysis: date, sector, outcome and provider contain no missing values. The success rate and gap can be computed for every launch.
+
+```{r}
+#| label: eda-summary
+#| code-summary: "Show summary table code"
+LAUNCHES |>
+  select(launch_date, sector, outcome, provider_name, pad_country,
+         is_suborbital, gcat_outcome) |>
+  mutate(across(where(is.logical), as.character)) |>
+  gt_plt_summary(title = "Key Variables for SQ2")
+```
+
+We note a few gaps:
+
+- launch country is missing **`r scales::percent(miss_pad, accuracy = 0.1)`** (Sea Launch's ocean platform, plus 2 CNSA launches). This will be handled in 3.5
+- GCAT outcome is missing **`r scales::percent(miss_gcat, accuracy = 0.1)`** (unmatched launches)
+
+Columns SQ2 does not use are less complete: orbit or mission type is missing for **`r scales::percent(miss_orbit, accuracy = 1)`**; **`r n_fail_no_desc`** of **`r n_failures`** failures have no description.
+
+#### 3.3 Cross-check with GCAT
+
+```{r}
+#| label: outcome-agreement-calc
+#| code-summary: "Show outcome cross-check calculation"
+
+# Cross-table: LL2 outcome (rows) x GCAT outcome (columns)
+outcome_xtab <- LAUNCHES |>
+  mutate(gcat_outcome = replace_na(gcat_outcome, "no GCAT outcome")) |>
+  count(outcome, gcat_outcome) |>
+  pivot_wider(names_from = gcat_outcome, values_from = n, values_fill = 0) |>
+  relocate(any_of(c("outcome", "success", "failure", "no GCAT outcome")))
+
+# Agreement on clear cases: success or failure in LL2, with a GCAT outcome
+clear_cases <- LAUNCHES |>
+  filter(outcome %in% c("success", "failure"), !is.na(gcat_outcome))
+
+# Named values for the text
+n_clear     <- nrow(clear_cases)
+n_agree     <- sum(clear_cases$outcome == clear_cases$gcat_outcome)
+share_agree <- n_agree / n_clear
+n_ll2_fail_gcat_success <- sum(clear_cases$outcome == "failure" & clear_cases$gcat_outcome == "success")
+n_ll2_success_gcat_fail <- sum(clear_cases$outcome == "success" & clear_cases$gcat_outcome == "failure")
+partials <- LAUNCHES |> filter(outcome == "partial_failure", !is.na(gcat_outcome))
+n_partial_gcat_success <- sum(partials$gcat_outcome == "success")
+n_partial_gcat_failure <- sum(partials$gcat_outcome == "failure")
+```
+
+Both sources agree on most launches with a clear outcome: **`r scales::comma(n_agree)`** of **`r scales::comma(n_clear)`** (**`r scales::percent(share_agree, accuracy = 0.1)`**).
+
+```{r}
+#| label: outcome-agreement-table
+#| code-summary: "Show outcome cross-check table code"
+outcome_xtab |>
+  mutate(outcome = factor(outcome,
+                          levels = c("success", "partial_failure", "failure"),
+                          labels = c("Success", "Partial failure", "Failure"))) |>
+  arrange(outcome) |>
+  gt(rowname_col = "outcome") |>
+  tab_header(
+    title = "LL2 and GCAT Outcomes Mostly Agree",
+    subtitle = "Number of launches by outcome in each source"
+  ) |>
+  tab_spanner(label = "GCAT outcome", columns = -outcome) |>
+  tab_stubhead(label = "LL2 outcome") |>
+  cols_label(success = "Success", failure = "Failure", `no GCAT outcome` = "No match") |>
+  fmt_number(columns = everything(), decimals = 0) |>
+  # Agreements in bold
+  tab_style(
+    style = cell_text(weight = "bold"),
+    locations = list(cells_body(columns = success, rows = outcome == "Success"),
+                     cells_body(columns = failure, rows = outcome == "Failure"))
+  ) |>
+  # Disagreements in orange
+  tab_style(
+    style = cell_text(color = rocket_orange, weight = "bold"),
+    locations = list(cells_body(columns = success, rows = outcome == "Failure"),
+                     cells_body(columns = failure, rows = outcome == "Success"))
+  ) |>
+  tab_source_note("Sources: Launch Library 2 (The Space Devs); GCAT (J. McDowell, planet4589.org, CC-BY)") |>
+  rocket_theme()
+```
+
+Since LL2 and GCAT have different definitions for outcomes (mission vs. rocket), disagreements arise (e.g. Columbia, 2003 - rocket worked, not the mission). **`r n_ll2_fail_gcat_success`** LL2 failures are GCAT successes and **`r n_ll2_success_gcat_fail`** the reverse. Partial failures have no equivalent in GCAT (with only 2 outcomes), where **`r n_partial_gcat_failure`** are counted as failures, and **`r n_partial_gcat_success`** as successes.
+
+We conclude that LL2's outcomes are reliable for this analysis (GCAT robustness check in Section 6).
+
+#### 3.4 Sampling quality: the unknown sector
+
+```{r}
+#| label: unknown-sector-calc
+#| code-summary: "Show unknown sector calculation"
+unknown_tbl <- LAUNCHES |>
+  filter(sector == "unknown") |>
+  mutate(type = if_else(is_suborbital, "Suborbital", "Orbital")) |>
+  count(provider_name, agency_type, type, sort = TRUE)
+
+# Named values for the text
+n_unknown        <- sum(unknown_tbl$n)
+share_unknown    <- n_unknown / nrow(LAUNCHES)
+n_unknown_sub    <- sum(unknown_tbl$n[unknown_tbl$type == "Suborbital"])
+n_unknown_orb    <- sum(unknown_tbl$n[unknown_tbl$type == "Orbital"])
+n_virgin         <- sum(unknown_tbl$n[unknown_tbl$provider_name == "Virgin Galactic"])
+n_private_orb    <- sum(unknown_tbl$n[unknown_tbl$type == "Orbital" & unknown_tbl$agency_type == "Private"])
+```
+
+Some providers are labeled "Private" or "Multinational" in LL2, coded with an unknown sector in our master file. We note **`r n_unknown`** launches as unknowns (**`r scales::percent(share_unknown, accuracy = 0.1)`**).
+
+```{r}
+#| label: unknown-sector-table
+#| code-summary: "Show unknown sector table code"
+unknown_tbl |>
+  gt() |>
+  tab_header(
+    title = "Launches With an Unknown Sector",
+    subtitle = "Mostly suborbital tourism flights by Virgin Galactic"
+  ) |>
+  cols_label(provider_name = "Provider", agency_type = "LL2 Agency Type",
+             type = "Launch Type", n = "Launches") |>
+  tab_footnote(
+    footnote = paste0(
+      "These ", n_private_orb, " private orbital launches come from new entrants, ",
+      "the group SQ2 studies. Excluding them may make new providers look slightly more reliable."
+    ),
+    locations = cells_body(
+      columns = provider_name,
+      rows = type == "Orbital" & agency_type == "Private"
+    )
+  ) |>
+  tab_source_note("Source: Launch Library 2 (The Space Devs)") |>
+  tab_options(table.width = pct(75), table.font.size = px(14)) |>
+  rocket_theme()
+```
+
+They are mostly suborbital, including tourism with **`r n_unknown_sub`** suborbital, such as **`r n_virgin`** Virgin Galactic flights. There are **`r n_unknown_orb`** orbital launches (ESA and new private companies). We decide to exclude the unknowns (see Section 3.7 for team rules).
+
+#### 3.5 Classification: provider country
+
+```{r}
+#| label: provider-country
+#| code-summary: "Show provider country code"
+
+# Default: each provider's most common launch-site country
+provider_country <- LAUNCHES |>
+  count(provider_id, provider_name, pad_country) |>
+  slice_max(n, n = 1, by = provider_id, with_ties = FALSE) |>
+  select(provider_id, provider_name, provider_country = pad_country)
+
+# Manual fixes: launch-site country is not the provider's country
+# Rule for joint ventures: country of the rocket they fly
+country_fixes <- tribble(
+  ~provider_id, ~provider_country, ~reason,
+  63,   "RUS", "Russian agency; launches from leased Baikonur (KAZ)",
+  96,   "RUS", "Russian manufacturer (Proton); launches from Baikonur",
+  187,  "RUS", "Russian (Glavkosmos); launches from Baikonur",
+  118,  "RUS", "Joint venture; flies the Russian Proton",
+  119,  "RUS", "Joint venture; flies the Dnepr (Russian-Ukrainian)",
+  123,  "RUS", "Joint venture; flies the Russian Soyuz",
+  117,  "RUS", "Joint venture; flies the Russian Rockot",
+  122,  "RUS", "Joint venture; flies the Zenit from an ocean platform",
+  115,  "EUR", "European provider; launches from Kourou (French Guiana)",
+  27,   "EUR", "European agency; launches from Kourou",
+  147,  "USA", "US-headquartered; launches mostly from New Zealand",
+  1029, "TWN", "Taiwanese company; launched from Australia",
+  1066, "DEU", "German company; launched from Australia",
+  1046, "DEU", "German company; launched from Norway",
+  1098, "KOR", "South Korean company; launched from Brazil",
+  17,   "CHN", "Launch site missing in LL2; Chinese agency"
+)
+
+provider_country <- provider_country |>
+  rows_update(country_fixes |> select(provider_id, provider_country),
+              by = "provider_id")
+
+# Check: every provider has a country
+stopifnot(!anyNA(provider_country$provider_country))
+
+# Named values for the text
+n_providers      <- nrow(provider_country)
+n_fixes          <- nrow(country_fixes)
+n_launches_fixed <- sum(LAUNCHES$provider_id %in% country_fixes$provider_id)
+```
+
+`pad_country` records the place where a rocket launches, not the country to which it belongs. For example, Russia launches mostly from Kazakhstan and European providers from French Guiana. We recode **`r n_fixes`** of **`r n_providers`** providers, covering **`r scales::comma(n_launches_fixed)`** launches.
+
+Since SQ2 investigates specific countries, we assign countries to joint ventures with partners from several countries (e.g. Sea Launch). For them, we recode to the country that builds the rocket (see table below for details).
+
+::: {.callout-note title="Show the provider country corrections (16 providers)" collapse="true"}
+
+```{r}
+#| label: country-fixes-table
+#| code-summary: "Show country fixes table code"
+country_fixes |>
+  left_join(provider_country |> select(provider_id, provider_name), by = "provider_id") |>
+  left_join(LAUNCHES |> count(provider_id, name = "launches"), by = "provider_id") |>
+  select(provider_name, provider_country, launches, reason) |>
+  arrange(desc(launches)) |>
+  gt() |>
+  tab_header(
+    title = "Provider Country Corrections",
+    subtitle = "Launch site country replaced by the provider's country"
+  ) |>
+  cols_label(
+    provider_name = "Provider",
+    provider_country = "Assigned Country",
+    launches = "Launches",
+    reason = "Reason"
+  ) |>
+  tab_source_note("Source: Launch Library 2 (The Space Devs); corrections by the author") |>
+  rocket_theme()
+```
+
+:::
+
+#### 3.6 Launch volume by sector
+
+```{r}
+#| label: spacex-share
+#| code-summary: "Show SpaceX share code"
+commercial <- LAUNCHES |> filter(sector == "commercial")
+
+n_spacex     <- sum(commercial$provider_name == "SpaceX")
+spacex_share <- n_spacex / nrow(commercial)
+```
+
+We note a sharp growth from around 2015 for commercial launches, whereas government remains steady. SpaceX dominates commercial launches, with **`r scales::percent(spacex_share, accuracy = 1)`** (**`r scales::comma(n_spacex)`**).
+
+```{r}
+#| label: eda-volume-sparkline
+#| code-summary: "Show volume table code"
+LAUNCHES |>
+  count(sector, year) |>
+  complete(sector, year, fill = list(n = 0)) |>
+  arrange(year) |>
+  summarize(total = sum(n), per_year = list(n), .by = sector) |>
+  mutate(sector = str_to_title(sector)) |>
+  gt() |>
+  gt_plt_sparkline(
+    per_year,
+    same_limit = TRUE,
+    label      = FALSE,
+    fig_dim    = c(12, 60),
+    palette    = c(rocket_navy, rocket_orange, "transparent", "transparent", "#DDD8CA")
+  ) |>
+  tab_header(
+    title = "Launches per Sector, 2000-2025",
+    subtitle = "Commercial launches took off after the mid-2010s"
+  ) |>
+  cols_label(sector = "Sector", total = "Total Launches", per_year = "Yearly Trend") |>
+  fmt_number(total, decimals = 0) |>
+  tab_source_note("Source: Launch Library 2 (The Space Devs), joined with GCAT (J. McDowell)") |>
+  cols_width(sector ~ px(140), total ~ px(140), per_year ~ px(260)) |>
+  tab_options(table.width = pct(65)) |>
+  rocket_theme()
+```
+
+Since the launch volume differs over time and between sectors, we choose to group years into eras and use bootstrap confidence intervals, while also checking the results with and without SpaceX.
+
+#### 3.7 Data decisions
+
+```{r}
+#| label: data-decisions
+#| code-summary: "Show data decisions code"
+
+# Team rule 4: the Shuttle (United Space Alliance) counts as government
+sector_overrides <- tribble(
+  ~provider_id, ~new_sector,
+  191,          "government"
+)
+
+AMOS6_ID <- "3622669f-6e06-467a-86f3-47b56b1114c1"   # pad explosion, not a launch attempt
+
+ANALYSIS <- LAUNCHES |>
+  # Apply the sector override
+  left_join(sector_overrides, by = "provider_id") |>
+  mutate(
+    sector_rule = if_else(!is.na(new_sector), "team_override", sector_rule),
+    sector      = coalesce(new_sector, sector)
+  ) |>
+  select(-new_sector) |>
+  # Drop Amos-6; keep resolved outcomes; exclude the unknown sector
+  filter(launch_id != AMOS6_ID, analysis_eligible, sector != "unknown") |>
+  # Add the provider country (from 3.5)
+  left_join(provider_country |> select(provider_id, provider_country), by = "provider_id")
+
+# Checks
+stopifnot(
+  !AMOS6_ID %in% ANALYSIS$launch_id,
+  all(ANALYSIS$sector[ANALYSIS$provider_id == 191] == "government"),
+  all(ANALYSIS$sector %in% c("commercial", "government")),
+  !anyNA(ANALYSIS$provider_country),
+  !anyDuplicated(ANALYSIS$launch_id)
+)
+
+# Named values for the text
+n_analysis <- nrow(ANALYSIS)
+n_dropped  <- nrow(LAUNCHES) - n_analysis
+```
+
+To clean the data set, we have applied rules as a team, and individual rules specific to SQ2 (see details in the table below). After the cleaning, **`r scales::comma(n_analysis)`** launches remain (**`r n_dropped`** excluded, unknown sectors and Amos-6).
+
+From Section 4 on, the analysis will be based on this cleaned data set.
+
+```{r}
+#| label: decisions-table
+#| code-summary: "Show decisions table code"
+decisions <- tribble(
+  ~source, ~rule,                          ~decision,                                   ~reason,
+  "Team",  "Study period",                 "2000-2025 only",                            "Scope of the overarching question",
+  "Team",  "Success rate",                 "Partial failures count as not a success",   "Keeps the three outcome levels distinct",
+  "Team",  "Suborbital launches",          "Kept",                                      "Team decision; includes Starship test flights",
+  "Team",  "Test and maiden flights",      "Kept",                                      "Team decision; early flights are part of each provider's record",
+  "Team",  "Unknown sector",               "Excluded",                                  "Private and multinational providers are neither commercial nor government in LL2",
+  "Team",  "Space Shuttle",                "Moved to government",                       "NASA program operated by United Space Alliance",
+  "Team",  "SpaceX",                       "Results shown with and without",            "SpaceX is a large share of commercial launches",
+  "Individual",  "Amos-6 (2016)",                "Dropped",                                   "Pad explosion before launch; not a launch attempt (also excluded by GCAT)",
+  "Individual",  "Moon launches (Chang'e 5, 6)", "Kept",                                      "Real launches by a government provider",
+  "Individual",  "Other sector overrides",       "None beyond the Shuttle",                   "Only override the team agreed on",
+  "Individual",  "Country",                      "Provider's home country, not launch site",  "Russia launches from Kazakhstan, Europe from French Guiana",
+  "Individual",  "Joint ventures",               "Country that builds the rocket",            "Partners from several countries; tests whether Russian rockets drove failures",
+  "Individual",  "Incumbent vs. new provider",   "Incumbent = launching in 2000-2002, plus 10 successors", "Renamed or merged providers fly rockets that already existed (e.g. ULA)",
+  "Individual",  "Rocket Lab",                   "United States",                             "US-headquartered; launches mostly from New Zealand",
+  "Individual",  "Outcome source",               "LL2 (main); GCAT as a check",               "GCAT judges the rocket, not the mission; tested in Section 6"
+)
+
+decisions |>
+  gt(groupname_col = "source") |>
+  tab_header(
+    title = "Data Decisions",
+    subtitle = "Rules applied before the analysis"
+  ) |>
+  cols_label(rule = "Rule", decision = "Decision", reason = "Reason") |>
+  tab_options(row_group.font.weight = "bold") |>
+  tab_source_note("Team decisions from Team Rocket's shared rules; other decisions by the author for SQ2") |>
+  rocket_theme()
+```
+
+### 4/ Analysis 1: The Yearly Gap
+
+#### 4.1 Yearly success rate by sector
+
+```{r}
+#| label: yearly-calc
+#| code-summary: "Show yearly rate calculations"
+
+# Success rate per year and sector
+yearly <- ANALYSIS |>
+  summarize(launches  = n(),
+            successes = sum(outcome == "success"),
+            .by = c(year, sector)) |>
+  mutate(rate = successes / launches) |>
+  arrange(year, sector)
+
+# Gap per year: commercial minus government (positive = commercial ahead)
+yearly_gap <- yearly |>
+  select(year, sector, rate) |>
+  pivot_wider(names_from = sector, values_from = rate) |>
+  mutate(gap = commercial - government)
+
+# Three eras (same as the mid-semester check-in)
+eras <- ANALYSIS |>
+  mutate(era = case_when(year <= 2009 ~ "2000-2009",
+                         year <= 2017 ~ "2010-2017",
+                         TRUE         ~ "2018-2025")) |>
+  summarize(launches = n(), rate = mean(outcome == "success"), .by = c(era, sector)) |>
+  pivot_wider(names_from = sector, values_from = c(launches, rate)) |>
+  mutate(gap = rate_commercial - rate_government) |>
+  arrange(era)
+
+# Named values for the text
+n_years_comm_ahead <- sum(yearly_gap$gap > 0, na.rm = TRUE)
+n_years_total      <- sum(!is.na(yearly_gap$gap))
+worst_gov_year     <- yearly_gap$year[which.min(yearly_gap$government)]
+worst_gov_rate     <- min(yearly_gap$government, na.rm = TRUE)
+
+# Era values for the text (rows: 1 = 2000-2009, 2 = 2010-2017, 3 = 2018-2025)
+gap_era <- eras$gap
+comm_era <- eras$rate_commercial
+gov_era  <- eras$rate_government
+
+worst_comm_year <- yearly_gap$year[which.min(yearly_gap$commercial)]
+worst_comm_rate <- min(yearly_gap$commercial, na.rm = TRUE)
+
+n_gov_ahead_since_2018 <- sum(yearly_gap$gap[yearly_gap$year >= 2018] < 0)
+n_years_since_2018     <- sum(yearly_gap$year >= 2018)
+
+# Era boxes for the charts
+eras_df <- tibble(
+  era   = c("2000-2009", "2010-2017", "2018-2025"),
+  start = c(1999.5, 2009.5, 2017.5),
+  end   = c(2009.5, 2017.5, 2025.5),
+  gap   = gap_era
+)
+```
+
+**Note:** dot size has a meaning here. The smaller the dot, the fewer launches that year (the rate is therefore less reliable since the pool of launches is smaller).
+
+```{r}
+#| label: yearly-chart
+#| code-summary: "Show yearly chart code"
+#| warning: false
+
+p_yearly <- ggplot(yearly, aes(x = year, y = rate, color = sector)) +
+  # Shade the middle era (commercial ahead)
+  annotate("rect", xmin = 2009.5, xmax = 2017.5, ymin = -Inf, ymax = Inf,
+           fill = rocket_orange, alpha = 0.08) +
+  annotate("text", x = c(2004.5, 2013.5, 2021.5), y = 1.005,
+           label = eras_df$era, color = rocket_grey, size = 3.5) +
+  geom_line(linewidth = 1) +
+  geom_point_interactive(
+    aes(size = launches,
+        tooltip = paste0(str_to_title(sector), ", ", year,
+                         "\nSuccess rate: ", percent(rate, accuracy = 0.1),
+                         "\nLaunches: ", launches)),
+    alpha = 0.85
+  ) +
+  # Label the biggest dip of each sector
+  annotate("text", x = worst_gov_year, y = worst_gov_rate - 0.015,
+           label = paste0("Government low: ", percent(worst_gov_rate, accuracy = 0.1)),
+           color = rocket_navy, size = 3.2) +
+  annotate("text", x = worst_comm_year, y = worst_comm_rate - 0.015,
+           label = paste0("Commercial low: ", percent(worst_comm_rate, accuracy = 0.1)),
+           color = rocket_orange, size = 3.2) +
+  scale_color_manual(values = sector_colors, labels = str_to_title) +
+  scale_y_continuous(labels = percent) +
+  scale_x_continuous(breaks = seq(2000, 2025, 5)) +
+  scale_size_area(max_size = 5, guide = "none") +
+  labs(
+    title    = "Yearly Launch Success Rate by Sector, 2000-2025",
+    subtitle = "Point size shows the number of launches - hover for details",
+    x = NULL, y = "Success rate", color = NULL,
+    caption  = "Source: Launch Library 2 (The Space Devs).\nSuccess rate = successes / all resolved launches."
+  ) +
+  ggplot_theme_rocket()
+
+girafe(ggobj = p_yearly, width_svg = 9, height_svg = 5)
+```
+
+Overall, success rates move roughly between 80% and 100%, indicating that both sectors succeed most of the time. We note that both sectors move differently (e.g. when one dips, the other does not necessarily dip). 
+
+The biggest dips happen in different years: **`r worst_gov_year`** (**`r percent(worst_gov_rate, accuracy = 0.1)`**) for government, and **`r worst_comm_year`** (**`r percent(worst_comm_rate, accuracy = 0.1)`**) for commercial.
+
+#### 4.2 The gap over time
+
+```{r}
+#| label: gap-chart
+#| code-summary: "Show gap chart code"
+#| warning: false
+
+p_gap <- ggplot(yearly_gap, aes(x = year, y = gap, fill = gap > 0)) +
+  # Shade the middle era
+  annotate("rect", xmin = 2009.5, xmax = 2017.5, ymin = -Inf, ymax = Inf,
+           fill = rocket_orange, alpha = 0.08) +
+  geom_col_interactive(
+    aes(tooltip = paste0(year,
+                         "\nGap: ", number(gap * 100, accuracy = 0.1, style_positive = "plus"), " pts",
+                         "\nCommercial: ", percent(commercial, accuracy = 0.1),
+                         "\nGovernment: ", percent(government, accuracy = 0.1)))
+  ) +
+  geom_hline(yintercept = 0, color = rocket_dark) +
+  # Each era's average gap
+  geom_segment(data = eras_df,
+               aes(x = start, xend = end, y = gap, yend = gap),
+               inherit.aes = FALSE, linetype = "dashed", color = rocket_dark, linewidth = 0.7) +
+  geom_text(data = eras_df,
+            aes(x = (start + end) / 2, y = 0.175,
+                label = paste0(era, "\naverage gap: ",
+                               number(gap * 100, accuracy = 0.1, style_positive = "plus"), " pts")),
+            inherit.aes = FALSE, size = 3.2, color = rocket_dark, lineheight = 0.9) +
+  scale_fill_manual(values = c(`TRUE` = rocket_orange, `FALSE` = rocket_navy),
+                    breaks = c("TRUE", "FALSE"),
+                    labels = c(`TRUE` = "Commercial ahead", `FALSE` = "Government ahead")) +
+  scale_y_continuous(labels = label_number(scale = 100, suffix = " pts"),
+                     breaks = seq(-0.10, 0.15, 0.05)) +
+  scale_x_continuous(breaks = seq(2000, 2025, 5)) +
+  labs(
+    title    = "Reliability Gap: Commercial Minus Government",
+    subtitle = "Bars: yearly gap; dashed lines: average gap per era - hover for details",
+    x = NULL, y = "Gap (percentage points)", fill = NULL,
+    caption  = "Source: Launch Library 2 (The Space Devs)."
+  ) +
+  ggplot_theme_rocket()
+
+girafe(ggobj = p_gap, width_svg = 9, height_svg = 5)
+```
+
+According to the chart, commercial launches lead in **`r n_years_comm_ahead`** of **`r n_years_total`** years. There is no steady trend before 2010 (where the gap jumps from year to year). However, we note a clear pattern after, where commercial launches are ahead for most of the 2010s, and then government launches are ahead in **`r n_gov_ahead_since_2018`** of **`r n_years_since_2018`** years since 2018. This indicates that the gap is not growing or shrinking - it reverses.
+
+#### 4.3 Three eras
+
+```{r}
+#| label: era-table
+#| code-summary: "Show era table code"
+eras |>
+  select(era, launches_commercial, rate_commercial,
+         launches_government, rate_government, gap) |>
+  gt() |>
+  tab_header(
+    title    = "Success Rate by Sector and Era",
+    subtitle = "The gap flips: commercial leads in 2010-2017 and government leads since 2018"
+  ) |>
+  tab_spanner(label = "Commercial", columns = c(launches_commercial, rate_commercial)) |>
+  tab_spanner(label = "Government", columns = c(launches_government, rate_government)) |>
+  cols_label(era = "Era",
+             launches_commercial = "Launches", rate_commercial = "Success rate",
+             launches_government = "Launches", rate_government = "Success rate",
+             gap = "Gap (pts)") |>
+  fmt_number(c(launches_commercial, launches_government), decimals = 0) |>
+  fmt_percent(c(rate_commercial, rate_government), decimals = 1) |>
+  fmt_number(gap, scale_by = 100, decimals = 1, force_sign = TRUE) |>
+  tab_source_note("Source: Launch Library 2 (The Space Devs). Gap = commercial minus government, in percentage points.") |>
+  tab_style(style = cell_text(color = rocket_orange, weight = "bold"),
+            locations = cells_body(columns = gap, rows = gap > 0)) |>
+  tab_style(style = cell_text(color = rocket_navy, weight = "bold"),
+            locations = cells_body(columns = gap, rows = gap < 0)) |>
+  rocket_theme()
+```
+
+The gap flips across the three eras: a near-zero gap in 2000-2009 (**`r number(gap_era[1] * 100, accuracy = 0.1, style_negative = "minus")`** pts), commercial ahead in 2010-2017 (**`r percent(comm_era[2], accuracy = 0.1)`** vs. **`r percent(gov_era[2], accuracy = 0.1)`**) and government ahead in 2018-2025 (**`r number(gap_era[3] * 100, accuracy = 0.1, style_negative = "minus")`** pts).
+
+**Note:** a similar pattern showed up earlier during our mid-semester check-in before this cleaning (not dependent on the cleaning).
+
+After this analysis, we wonder: why does the gap flip? SQ2 addresses two hypotheses that will be developed in Analysis 2.
+
+### 5/ Analysis 2: Why the Gap Flips
+
+#### 5.1 Setup
+
+To split providers into two categories (old vs. new), we define each category:
+
+1. Incumbent = providers already launching in 2000-2002
+2. New provider = first launch after 2002
+
+We define new providers' early launches as the first 5 launches. We note some exceptions in the data set, where some providers appear late in the time frame but aren't really new providers. They are composed of renamed companies or mergers flying old rockets (e.g. ULA = Boeing + Lockheed). Please see the table below for details.
+
+```{r}
+#| label: incumbent-status
+#| code-summary: "Show provider status code"
+
+INCUMBENT_WINDOW <- 2002   # providers launching in 2000-2002 = incumbents
+N_NEW            <- 5      # a new provider's first N launches = "early" (N = 10 in Section 6)
+
+# Successors / renames of pre-2002 providers, flying rockets that already existed
+incumbent_fixes <- tribble(
+  ~provider_id, ~reason,
+  124, "Boeing + Lockheed merger (2006); flies Atlas V and Delta IV",
+  98,  "Took over the H-IIA from JAXA (2007)",
+  118, "Proton marketing joint venture since 1995",
+  163, "Successor of the Russian Space Forces",
+  257, "Successor of Orbital ATK / Orbital Sciences",
+  179, "Successor of Orbital Sciences",
+  272, "CASC commercial subsidiary",
+  95,  "Builds the Shavit, flown since 1988",
+  123, "Soyuz joint venture since 1996",
+  190, "ISRO's commercial arm (PSLV)"
+)
+
+ANALYSIS <- ANALYSIS |>
+  arrange(launch_date) |>
+  mutate(
+    first_year = min(year),
+    experience = row_number(), 
+    .by = provider_id
+  ) |>
+  mutate(
+    incumbent = first_year <= INCUMBENT_WINDOW |
+                provider_id %in% incumbent_fixes$provider_id,
+    provider_group = case_when(
+      incumbent           ~ "Incumbent",
+      experience <= N_NEW ~ "New, early",
+      TRUE                ~ "New, experienced"
+    ),
+    provider_group = factor(provider_group,
+                            levels = c("Incumbent", "New, early", "New, experienced")),
+    era = case_when(year <= 2009 ~ "2000-2009",
+                    year <= 2017 ~ "2010-2017",
+                    TRUE         ~ "2018-2025")
+  )
+
+# Checks
+stopifnot(
+  !anyNA(ANALYSIS$provider_group),
+  !anyDuplicated(ANALYSIS$launch_id),
+  all(incumbent_fixes$provider_id %in% ANALYSIS$provider_id)
+)
+
+# Named values for the text
+n_inc_fixes     <- nrow(incumbent_fixes)
+n_new_providers <- n_distinct(ANALYSIS$provider_id[!ANALYSIS$incumbent])
+n_new_early     <- sum(ANALYSIS$provider_group == "New, early")
+```
+
+::: {.callout-note title="10 providers categorized as incumbents" collapse="true"}
+
+```{r}
+#| label: incumbent-fixes-table
+#| code-summary: "Show incumbent overrides table code"
+incumbent_fixes |>
+  left_join(ANALYSIS |> count(provider_id, provider_name, first_year, name = "launches"),
+            by = "provider_id") |>
+  select(provider_name, first_year, launches, reason) |>
+  arrange(first_year) |>
+  gt() |>
+  tab_header(
+    title = "Providers Counted as Incumbents Despite a Late First Launch",
+    subtitle = "Successors or renames of providers already launching in 2000-2002"
+  ) |>
+  cols_label(provider_name = "Provider", first_year = "First Year in Data",
+             launches = "Launches", reason = "Reason") |>
+  tab_source_note("Source: Launch Library 2 (The Space Devs); classification by the author") |>
+  rocket_theme()
+```
+
+:::
+
+#### 5.2 H1: Country
+
+For the first hypothesis, we want to determine whether the flip appears in every country or only some (which will help in assessing if it coincides with countries).
+
+```{r}
+#| label: country-calc
+#| code-summary: "Show country calculations"
+
+MIN_LAUNCHES  <- 5   # no gap shown if a sector has fewer launches in that era
+TOP_COUNTRIES <- c("USA", "CHN", "RUS", "EUR")
+
+country_eras <- ANALYSIS |>
+  mutate(country_group = if_else(provider_country %in% TOP_COUNTRIES,
+                                 provider_country, "Other")) |>
+  summarize(launches = n(), rate = mean(outcome == "success"),
+            .by = c(country_group, era, sector)) |>
+  pivot_wider(names_from = sector, values_from = c(launches, rate),
+              values_fill = list(launches = 0)) |>
+  mutate(
+    gap = if_else(pmin(launches_commercial, launches_government) >= MIN_LAUNCHES,
+                  rate_commercial - rate_government, NA_real_),
+    country_group = factor(country_group, levels = c(TOP_COUNTRIES, "Other"),
+                           labels = c("United States", "China", "Russia", "Europe", "Other"))
+  ) |>
+  arrange(country_group, era)
+
+# Where does the flip happen? (commercial ahead in 2010-2017, government ahead since 2018)
+flip_tbl <- country_eras |>
+  select(country_group, era, gap) |>
+  pivot_wider(names_from = era, values_from = gap)
+
+# Named values for the text
+flip_countries <- flip_tbl |>
+  filter(`2010-2017` > 0, `2018-2025` < 0) |>
+  pull(country_group) |> as.character()
+n_comparable <- sum(!is.na(flip_tbl$`2010-2017`) & !is.na(flip_tbl$`2018-2025`))
+
+gap_china_late <- country_eras$gap[country_eras$country_group == "China" & country_eras$era == "2018-2025"]
+
+# Share of China's 2018-2025 commercial launches made by new providers
+share_china_new <- ANALYSIS |>
+  filter(provider_country == "CHN", sector == "commercial", era == "2018-2025") |>
+  summarize(share = mean(!incumbent)) |>
+  pull(share)
+```
+
+We draw the following heatmap, which shows the gap (commercial - government) for each country. 
+
+```{r}
+#| label: country-heatmap
+#| code-summary: "Show country heatmap code"
+#| warning: false
+
+country_tiles <- country_eras |>
+  mutate(
+    label = if_else(is.na(gap), "n/a",
+                    number(gap * 100, accuracy = 0.1, style_positive = "plus")),
+    text_col = if_else(!is.na(gap) & abs(gap) >= 0.12, "white", rocket_dark),
+    tooltip = paste0(
+      country_group, ", ", era,
+      "\nCommercial: ", launches_commercial, " launches",
+      if_else(is.na(rate_commercial), "",
+              paste0(" (", percent(rate_commercial, accuracy = 0.1), " success)")),
+      "\nGovernment: ", launches_government, " launches",
+      if_else(is.na(rate_government), "",
+              paste0(" (", percent(rate_government, accuracy = 0.1), " success)"))
+    ),
+    country_group = fct_rev(country_group)   # first country at the top
+  )
+
+p_country <- ggplot(country_tiles, aes(x = era, y = country_group, fill = gap)) +
+  geom_tile_interactive(aes(tooltip = tooltip), color = rocket_cream, linewidth = 2) +
+  geom_text(aes(label = label, color = text_col), size = 4.5, fontface = "bold") +
+  scale_fill_gradient2(low = rocket_navy, mid = "white", high = rocket_orange,
+                       midpoint = 0, limits = c(-0.2, 0.2), oob = scales::squish,
+                       na.value = "#E5E2D8",
+                       labels = label_number(scale = 100, suffix = " pts",
+                                             style_positive = "plus")) +
+  scale_color_identity() +
+  scale_x_discrete(position = "top") +
+  labs(
+    title    = "Reliability Gap by Country and Era",
+    subtitle = "Most cells can't be compared; country and sector overlap\nHover for details",
+    x = NULL, y = NULL, fill = "Gap",
+    caption  = paste0("Gap = commercial minus government success rate. Orange = commercial ahead, ",
+                      "navy = government ahead.\nn/a = a sector has fewer than ", MIN_LAUNCHES,
+                      " launches in that era. Source: Launch Library 2 (The Space Devs).")
+  ) +
+  ggplot_theme_rocket() +
+  theme(panel.grid = element_blank(),
+        axis.ticks = element_blank(),
+        axis.text = element_text(size = 11, color = rocket_dark),
+        legend.position = "right")
+
+girafe(ggobj = p_country, width_svg = 8, height_svg = 4.5)
+```
+
+Not one demonstrates a full flip on its own (commercial ahead, then government ahead). We also see that most cells contain n/a, meaning that across available countries, one sector barely launches (e.g. the U.S. moves from government to commercial launches).
+
+We conclude that H1 cannot be fully tested, as countries and sectors overlap. 
+
+**Note:** we observe that China moves suddenly from two eras with n/a (very few commercial launches) to a dominant government lead in the last era (**`r number(gap_china_late * 100, accuracy = 0.1, style_negative = "minus")`** pts in 2018-2025). China's commercial launches after 2018 also come mostly from new companies (**`r percent(share_china_new, accuracy = 1)`** of launches).
+
+To get more details, we build an interactive panel, which provides granularity on launches across the whole time range, and launches behind each era's rates. Success rates of launches can be examined based on the country, the sector (government, commercial) and minimum launches per year selection.
+
+```{r}
+#| label: panel-data
+#| code-summary: "Show data prep for the interactive panel"
+
+# Yearly launches and successes by country group and sector, sent to the browser (OJS)
+panel_data <- ANALYSIS |>
+  mutate(country_group = case_when(provider_country == "USA" ~ "United States",
+                                   provider_country == "CHN" ~ "China",
+                                   provider_country == "RUS" ~ "Russia",
+                                   provider_country == "EUR" ~ "Europe",
+                                   .default = "Other")) |>
+  summarize(launches = n(), successes = sum(outcome == "success"),
+            .by = c(country_group, year, sector))
+
+# ojs_define() only exists while Quarto renders; skip it when running chunks by hand
+if (exists("ojs_define")) ojs_define(panel_data = panel_data, min_launches = MIN_LAUNCHES)
+```
+
+::: {.panel-input}
+
+```{ojs}
+//| code-summary: "Show interactive filters code"
+data = transpose(panel_data)   // R sends columns; OJS needs rows
+
+viewof country = Inputs.select(
+  ["All countries", "United States", "China", "Russia", "Europe", "Other"],
+  {label: "Country"})
+
+viewof sectors = Inputs.checkbox(["commercial", "government"], {
+  label: "Sector",
+  value: ["commercial", "government"],
+  format: d => d[0].toUpperCase() + d.slice(1)})
+
+viewof minYear = Inputs.range([1, 10], {label: "Min. launches per year", step: 1, value: 3})
+```
+
+:::
+
+```{ojs}
+//| code-summary: "Show interactive chart code"
+filtered = {
+  const rows = data.filter(d =>
+    (country === "All countries" || d.country_group === country) && sectors.includes(d.sector));
+  // Sum launches and successes by year and sector (needed for "All countries")
+  const grouped = d3.rollups(rows,
+    v => ({launches: d3.sum(v, d => d.launches), successes: d3.sum(v, d => d.successes)}),
+    d => d.year, d => d.sector);
+  return grouped
+    .flatMap(([year, bySector]) => bySector.map(([sector, s]) =>
+      ({year, sector, launches: s.launches, rate: s.successes / s.launches})))
+    .filter(d => d.launches >= minYear)   // hide years with too few launches
+    .sort((a, b) => a.year - b.year);
+}
+
+Plot.plot({
+  height: 300,
+  marginLeft: 50,
+  marginTop: 40,
+  caption: "Dot size = number of launches that year. Years with fewer launches than the slider value are hidden. Source: Launch Library 2 (The Space Devs).",
+  x: {label: "Year", tickFormat: "d", domain: [2000, 2025]},
+  y: {label: "Success rate", tickFormat: "%", grid: true, domain: [0.5, 1], clamp: true},
+  color: {domain: ["commercial", "government"], range: ["#E07B39", "#14213D"], legend: true,
+          tickFormat: d => d[0].toUpperCase() + d.slice(1)},
+  r: {range: [2, 9]},   // dot size = number of launches
+  marks: [
+    Plot.ruleX([2009.5, 2017.5], {stroke: "#7B8292", strokeDasharray: "4,4"}),   // era borders
+    Plot.text([{x: 2004.75, label: "2000-2009"}, {x: 2013.5, label: "2010-2017"}, {x: 2021.5, label: "2018-2025"}],
+              {x: "x", text: "label", frameAnchor: "top", dy: -20, fill: "#7B8292", fontSize: 12}),
+    Plot.line(filtered, {x: "year", y: "rate", stroke: "sector", strokeWidth: 2}),
+    Plot.dot(filtered, {x: "year", y: "rate", fill: "sector", r: "launches", tip: true,
+      title: d => `${d.sector}, ${d.year}\n${d.launches} launches\n${(d.rate * 100).toFixed(1)}% success`})
+  ]
+})
+```
+
+```{ojs}
+//| code-summary: "Show interactive era table code"
+eraSummary = {
+  const eraOf = y => y <= 2009 ? "2000-2009" : y <= 2017 ? "2010-2017" : "2018-2025";
+  const rows = data.filter(d => country === "All countries" || d.country_group === country);
+  const g = d3.rollups(rows,
+    v => ({launches: d3.sum(v, d => d.launches), successes: d3.sum(v, d => d.successes)}),
+    d => eraOf(d.year), d => d.sector);
+  return ["2000-2009", "2010-2017", "2018-2025"].map(era => {
+    const m  = new Map(g.find(([e]) => e === era)?.[1] ?? []);
+    const c  = m.get("commercial"), gv = m.get("government");
+    const rc = c  ? c.successes  / c.launches  : null;
+    const rg = gv ? gv.successes / gv.launches : null;
+    const ok = c && gv && c.launches >= min_launches && gv.launches >= min_launches;
+    return {"Era": era,
+            "Comm. launches": c?.launches ?? 0,  "Comm. rate": rc,
+            "Gov. launches":  gv?.launches ?? 0, "Gov. rate":  rg,
+            "Gap (pts)": ok ? (rc - rg) * 100 : null};
+  });
+}
+
+Inputs.table(eraSummary, {
+  select: false,
+  layout: "auto",
+  format: {
+    "Comm. rate": d => d === null ? "-" : (d * 100).toFixed(1) + "%",
+    "Gov. rate":  d => d === null ? "-" : (d * 100).toFixed(1) + "%",
+    "Gap (pts)":  d => d === null ? "n/a" : (d > 0 ? "+" : "") + d.toFixed(1)
+  }
+})
+```
+
+We also provide a table with all launches, success rate and gap for each country, based on the sector.
+
+::: {.callout-note title="Country details: exact launches and success rates" collapse="true"}
+
+```{r}
+#| label: country-table
+#| code-summary: "Show country table code"
+country_eras |>
+  select(country_group, era, launches_commercial, rate_commercial,
+         launches_government, rate_government, gap) |>
+  gt(groupname_col = "country_group") |>
+  tab_header(
+    title    = "Success Rate by Country, Sector and Era",
+    subtitle = "Exact figures behind the heatmap"
+  ) |>
+  tab_spanner(label = "Commercial", columns = c(launches_commercial, rate_commercial)) |>
+  tab_spanner(label = "Government", columns = c(launches_government, rate_government)) |>
+  cols_label(era = "Era",
+             launches_commercial = "Launches", rate_commercial = "Success rate",
+             launches_government = "Launches", rate_government = "Success rate",
+             gap = "Gap (pts)") |>
+  fmt_number(c(launches_commercial, launches_government), decimals = 0) |>
+  fmt_percent(c(rate_commercial, rate_government), decimals = 1) |>
+  fmt_number(gap, scale_by = 100, decimals = 1, force_sign = TRUE) |>
+  sub_missing(missing_text = "-") |>
+  tab_style(style = cell_text(color = rocket_orange, weight = "bold"),
+            locations = cells_body(columns = gap, rows = gap > 0)) |>
+  tab_style(style = cell_text(color = rocket_navy, weight = "bold"),
+            locations = cells_body(columns = gap, rows = gap < 0)) |>
+  tab_options(row_group.font.weight = "bold") |>
+  tab_source_note(paste0("Gap shown only when both sectors have at least ", MIN_LAUNCHES,
+                         " launches in the era. Country = provider's country (Section 3.5).")) |>
+  tab_source_note("Source: Launch Library 2 (The Space Devs)") |>
+  rocket_theme()
+```
+
+:::
+
+#### 5.3 H2: New providers
+
+```{r}
+#| label: learning-calc
+#| code-summary: "Show learning curve calculations"
+
+bin_levels <- c("1st", "2nd", "3rd", "4th-5th", "6th-10th", "11th+")
+
+learning <- ANALYSIS |>
+  filter(!incumbent) |>
+  mutate(launch_bin = case_when(
+    experience == 1  ~ "1st",
+    experience == 2  ~ "2nd",
+    experience == 3  ~ "3rd",
+    experience <= 5  ~ "4th-5th",
+    experience <= 10 ~ "6th-10th",
+    TRUE             ~ "11th+"
+  ),
+  launch_bin = factor(launch_bin, levels = bin_levels)) |>
+  summarize(launches = n(), rate = mean(outcome == "success"), .by = launch_bin) |>
+  arrange(launch_bin)
+
+# Named values for the text
+rate_incumbent <- mean(ANALYSIS$outcome[ANALYSIS$incumbent] == "success")
+rate_first     <- learning$rate[learning$launch_bin == "1st"]
+rate_11plus    <- learning$rate[learning$launch_bin == "11th+"]
+
+# When did new providers' early launches happen? (share of commercial launches, by era)
+share_new_comm <- ANALYSIS |>
+  filter(sector == "commercial") |>
+  summarize(share = mean(provider_group == "New, early"), .by = era) |>
+  arrange(era)
+share_new_comm_late <- share_new_comm$share[share_new_comm$era == "2018-2025"]
+```
+
+Hypothesis 2 focuses on whether new providers' entry could explain the flip between government and commercial launches.
+
+The question is: do new providers fail more early on? A new company, launching rockets for the first time may experience more failures compared to settled providers. We take a look at the "learning curve" to assess how often new providers' launches fail during their first launches.
+
+```{r}
+#| label: learning-chart
+#| code-summary: "Show learning curve chart code"
+#| warning: false
+
+p_learning <- ggplot(learning, aes(x = launch_bin, y = rate)) +
+  geom_col_interactive(
+    aes(tooltip = paste0(launch_bin, " launches of new providers",
+                         "\nSuccess rate: ", percent(rate, accuracy = 0.1),
+                         "\nLaunches: ", launches)),
+    fill = rocket_orange, width = 0.65
+  ) +
+  geom_text(aes(label = percent(rate, accuracy = 1)),
+            vjust = -0.5, color = rocket_dark, fontface = "bold", size = 4) +
+  geom_hline(yintercept = rate_incumbent, linetype = "dashed",
+             color = rocket_navy, linewidth = 0.8) +
+  annotate("text", x = 0.6, y = rate_incumbent + 0.04, hjust = 0,
+           label = paste0("Incumbents: ", percent(rate_incumbent, accuracy = 1)),
+           color = rocket_navy, fontface = "bold", size = 3.8) +
+  scale_y_continuous(labels = percent, limits = c(0, 1.08),
+                     breaks = seq(0, 1, 0.25)) +
+  labs(
+    title    = "New Providers Learn: Success Rate by Launch Number",
+    subtitle = "New providers' first launches fail half the time - hover for details",
+    x = "Launch number of the new provider", y = "Success rate",
+    caption  = paste0(n_new_providers, " new providers (first launch after 2002, ",
+                      "excluding successors of older providers).\n",
+                      "Dashed line = success rate of incumbents. ",
+                      "Source: Launch Library 2 (The Space Devs).")
+  ) +
+  ggplot_theme_rocket()
+
+girafe(ggobj = p_learning, width_svg = 9, height_svg = 5)
+```
+
+This chart shows new providers' success rate by launch number (1st try, 2nd, etc.). We note that the first 3 launches range from **`r percent(rate_first, accuracy = 1)`** to **`r percent(learning$rate[learning$launch_bin == "3rd"], accuracy = 1)`** and plateau around 75% until the 11th launch (which is the first time it matches incumbents' success rate of **`r percent(rate_incumbent, accuracy = 1)`**, where new providers' launches reach **`r percent(rate_11plus, accuracy = 1)`**).
+
+We conclude that new providers fail several times at first, before improving (by learning) and equaling older providers. We hypothesize that a lower success rate for new providers, most of which are commercial, pulls the rate down and puts government ahead in that last era. Indeed, their share moves from **`r percent(share_new_comm$share[share_new_comm$era == "2000-2009"], accuracy = 1)`** in 2000-2009, **`r percent(share_new_comm$share[share_new_comm$era == "2010-2017"], accuracy = 1)`** in 2010-2017 to finally jump to **`r percent(share_new_comm_late, accuracy = 1)`** in 2018-2025 (a small percentage but with failures a third of the time, enough to move the gap).
+
+##### Key test
+
+```{r}
+#| label: key-test-calc
+#| code-summary: "Show key test calculations"
+
+#' Gap (commercial minus government) by a time column
+gap_by <- function(df, time_col) {
+  df |>
+    summarize(rate = mean(outcome == "success"), .by = c({{ time_col }}, sector)) |>
+    pivot_wider(names_from = sector, values_from = rate) |>
+    mutate(gap = commercial - government) |>
+    arrange({{ time_col }})
+}
+
+ANALYSIS_EXCL <- ANALYSIS |> filter(provider_group != "New, early")
+
+era_compare <- gap_by(ANALYSIS, era) |> select(era, gap_all = gap) |>
+  left_join(gap_by(ANALYSIS_EXCL, era) |> select(era, gap_excl = gap), by = "era")
+
+# Check: the "all launches" gaps match Section 4
+stopifnot(isTRUE(all.equal(era_compare$gap_all, gap_era)))
+
+# Named values for the text (row 3 = 2018-2025)
+gap_late_all  <- era_compare$gap_all[3]
+gap_late_excl <- era_compare$gap_excl[3]
+```
+
+We test this last hypothesis by computing the success rates and gap (with new providers' first launches) against the same metrics but removing the first 5 launches of new providers. 
+
+```{r}
+#| label: key-test-arrows
+#| code-summary: "Show key test chart code"
+#| warning: false
+
+fmt_pts <- label_number(scale = 100, accuracy = 0.1, suffix = " pts", style_positive = "plus")
+col_excl <- "#2A9D8F"   # teal: "without early launches" (orange = commercial in the team charts)
+
+arrows_df <- era_compare |> mutate(era = fct_rev(factor(era)))
+
+p_arrows <- ggplot(arrows_df, aes(y = era)) +
+  annotate("segment", x = 0, xend = 0, y = 0.7, yend = 3.3,
+           color = rocket_dark) +
+  geom_segment(aes(x = gap_all, xend = gap_excl, yend = era),
+               color = rocket_grey, linewidth = 1.2) +
+  geom_point_interactive(aes(x = gap_all,
+                             tooltip = paste0(era, "\nAll launches: ", fmt_pts(gap_all))),
+                         color = rocket_grey, size = 4.5) +
+  geom_point_interactive(aes(x = gap_excl,
+                             tooltip = paste0(era, "\nWithout early launches: ", fmt_pts(gap_excl))),
+                         color = col_excl, size = 4.5) +
+  geom_label(aes(x = gap_all, label = fmt_pts(gap_all)),
+             vjust = -0.6, color = rocket_grey, size = 3.6,
+             fill = rocket_cream, label.size = 0) +
+  geom_label(aes(x = gap_excl, label = fmt_pts(gap_excl)),
+             vjust = 1.6, color = col_excl, fontface = "bold", size = 3.6,
+             fill = rocket_cream, label.size = 0) +
+  scale_y_discrete(expand = expansion(add = c(0.9, 0.6))) +
+  annotate("text", x = -0.003, y = 0.4, label = "← Government ahead",
+           hjust = 1, color = rocket_navy, fontface = "bold", size = 3.6) +
+  annotate("text", x = 0.003, y = 0.4, label = "Commercial ahead →",
+           hjust = 0, color = rocket_orange, fontface = "bold", size = 3.6) +
+  scale_x_continuous(labels = fmt_pts, breaks = seq(-0.04, 0.08, 0.02),
+                     expand = expansion(mult = 0.08)) +
+  labs(
+    title    = "The Gap With and Without New Providers' Early Launches",
+    subtitle = "When new providers’ early launches are removed, the post-2018 gap shrinks\nHover for details",
+    x = "Gap (commercial minus government)",
+    y = NULL,
+    caption  = paste0("Grey = all launches; teal = without the first ", N_NEW,
+                      " launches of each new provider (", scales::comma(n_new_early),
+                      " launches removed).\nSource: Launch Library 2 (The Space Devs).")
+  ) +
+  ggplot_theme_rocket() +
+  theme(panel.grid.major.y = element_blank(),
+        panel.grid.major.x = element_line(color = "#DDD8CA"),
+        axis.text.y = element_text(size = 11, color = rocket_dark))
+
+girafe(ggobj = p_arrows, width_svg = 9, height_svg = 4)
+```
+
+We observe that the gap changes: in 2018-2025, the gap shrinks from **`r number(gap_late_all * 100, accuracy = 0.1, style_negative = "minus")`** to **`r number(gap_late_excl * 100, accuracy = 0.1, style_negative = "minus")`** points. Government is still ahead, but the interpretation changes.
+
+We conclude that, when removing early launches, the government's lead shrinks by **`r percent(1 - gap_late_excl / gap_late_all, accuracy = 1)`**. The post-2018 flip is therefore mostly caused by new providers' early failures. However, it doesn't disappear, meaning that something else might explain the gap (see Section 6). 
+
+#### 5.4 Takeaway
+
+H1 cannot fully be tested, because country and sector overlap. H2 can explain that the reliability gap changes because of the experience in the field more than the sector. However, do the choices made for each analysis reflect the actual situation? We test the robustness of our results next.
+
+### 6/ Robustness
+
+In this section, we test whether our main finding survives if we change our data choices. We select the following five tests:
+
+1. Removing SpaceX (**`r scales::percent(spacex_share, accuracy = 1)`** of commercial launches)
+2. Changing N = 5 to N = 10 early launches
+3. Using GCAT success labels instead of LL2's
+4. Removing suborbital launches (test flights)
+5. Using bootstrap confidence intervals
+
+#### 6.1 Changing our choices
+
+```{r}
+#| label: robustness-calc
+#| code-summary: "Show robustness calculations"
+
+#' Gap by era, with and without new providers' early launches
+#' @param df launches (uses era, sector, outcome, incumbent, experience)
+#' @param n_new number of early launches removed for each new provider
+era_gaps <- function(df, n_new = N_NEW) {
+  excl <- df |> filter(incumbent | experience > n_new)
+  gap_by(df, era) |> select(era, gap_all = gap) |>
+    left_join(gap_by(excl, era) |> select(era, gap_excl = gap), by = "era")
+}
+
+# GCAT version: GCAT's success / failure instead of LL2's (matched launches only)
+ANALYSIS_GCAT <- ANALYSIS |>
+  filter(!is.na(gcat_outcome)) |>
+  mutate(outcome = gcat_outcome)
+
+checks <- bind_rows(
+  era_gaps(ANALYSIS)                                      |> mutate(check = "Main result (Section 5)"),
+  era_gaps(ANALYSIS |> filter(provider_name != "SpaceX")) |> mutate(check = "1. Without SpaceX"),
+  era_gaps(ANALYSIS, n_new = 10)                          |> mutate(check = "2. First 10 launches removed (not 5)"),
+  era_gaps(ANALYSIS_GCAT)                                 |> mutate(check = "3. GCAT outcomes instead of LL2"),
+  era_gaps(ANALYSIS |> filter(!is_suborbital))            |> mutate(check = "4. Without suborbital launches")
+)
+
+robust_tbl <- checks |>
+  filter(era != "2000-2009") |>
+  pivot_wider(id_cols = check, names_from = era, values_from = c(gap_all, gap_excl)) |>
+  transmute(
+    check,
+    gap_mid  = `gap_all_2010-2017`,
+    gap_late = `gap_all_2018-2025`,
+    gap_late_excl = `gap_excl_2018-2025`,
+    flip     = if_else(gap_mid > 0 & gap_late < 0, "Yes", "No"),
+    explained = 1 - gap_late_excl / gap_late     # share of the post-2018 gap that disappears
+  )
+
+# Check: the main row matches Section 5
+stopifnot(isTRUE(all.equal(robust_tbl$gap_late_excl[1], gap_late_excl)))
+
+# Named values for the text
+explained_main  <- robust_tbl$explained[1]
+explained_range <- range(robust_tbl$explained)
+n_flip_holds    <- sum(robust_tbl$flip == "Yes")
+```
+
+See below for the detailed results of each check:
+
+```{r}
+#| label: robustness-table
+#| code-summary: "Show robustness table code"
+robust_tbl |>
+  gt() |>
+  tab_header(
+    title    = "Robustness Checks",
+    subtitle = "The flip holds in every check"
+  ) |>
+  tab_spanner(label = "Gap (pts)", columns = c(gap_mid, gap_late, gap_late_excl)) |>
+  cols_label(
+    check         = "Check",
+    gap_mid       = "2010-2017",
+    gap_late      = "2018-2025",
+    gap_late_excl = md("2018-2025<br>*without early launches*"),
+    flip          = "Flip holds?",
+    explained     = md("Share of post-2018<br>gap explained")
+  ) |>
+  fmt_number(c(gap_mid, gap_late, gap_late_excl), scale_by = 100, decimals = 1, force_sign = TRUE) |>
+  fmt_percent(explained, decimals = 0) |>
+  cols_align("center", columns = c(flip, explained)) |>
+  tab_style(style = cell_text(weight = "bold"),
+            locations = cells_body(rows = check == "Main result (Section 5)")) |>
+  tab_footnote(
+    footnote = "Share explained = how much of the 2018-2025 government lead disappears without new providers' early launches.",
+    locations = cells_column_labels(columns = explained)
+  ) |>
+  tab_source_note("Gap = commercial minus government success rate. GCAT check uses matched launches only.") |>
+  tab_source_note("Sources: Launch Library 2 (The Space Devs); GCAT (J. McDowell, planet4589.org, CC-BY)") |>
+  cols_width(check ~ px(220), c(gap_mid, gap_late) ~ px(80)) |>
+  rocket_theme()
+```
+
+Based on the results, the flip holds in **`r n_flip_holds`** of **`r nrow(robust_tbl)`** checks - we get the same pattern when recalculating it in different ways. Early launches of new providers explain **`r percent(explained_main, accuracy = 1)`** of the post-2018 government lead (it stays above half in all checks). When removing SpaceX, the government lead is much bigger, with **`r number(robust_tbl$gap_late[2] * 100, accuracy = 0.1, style_negative = "minus")`** pts (compared to **`r number(robust_tbl$gap_late[1] * 100, accuracy = 0.1, style_negative = "minus")`** pts before removing SpaceX). Finally, when we remove suborbital launches the lead is thin, with **`r number(robust_tbl$gap_late[5] * 100, accuracy = 0.1, style_negative = "minus")`** pts. When removing early launches as well (**`r percent(robust_tbl$explained[5], accuracy = 1)`** of the lead explained), the gap disappears completely and leans slightly toward commercial.
+
+**Note:** in check 4, each provider's launch number still counts all launches (including suborbital launches, since they count as real experience).
+
+#### 6.2 Is the gap real?
+
+```{r}
+#| label: bootstrap-calc
+#| code-summary: "Show bootstrap code (1,000 resamples)"
+
+set.seed(9750)   # same random draws every time the report renders
+B <- 1000
+
+# Resample launches with replacement, keeping the same number per era and sector
+boot <- map(1:B, \(b) {
+  ANALYSIS |>
+    slice_sample(prop = 1, replace = TRUE, by = c(era, sector)) |>
+    era_gaps()
+}) |>
+  list_rbind()
+
+# 95% interval = middle 95% of the 1,000 gaps
+boot_ci <- boot |>
+  summarize(
+    all_lo  = quantile(gap_all, 0.025),  all_hi  = quantile(gap_all, 0.975),
+    excl_lo = quantile(gap_excl, 0.025), excl_hi = quantile(gap_excl, 0.975),
+    share_gov_ahead_all  = mean(gap_all < 0),    # how often government is ahead
+    share_gov_ahead_excl = mean(gap_excl < 0),
+    .by = era
+  ) |>
+  left_join(era_compare, by = "era") |>
+  arrange(era)
+
+# Named values for the text (row 3 = 2018-2025)
+ci_late_all  <- c(boot_ci$all_lo[3],  boot_ci$all_hi[3])
+ci_late_excl <- c(boot_ci$excl_lo[3], boot_ci$excl_hi[3])
+share_gov_ahead_late <- boot_ci$share_gov_ahead_all[3]
+
+# Change in the gap when early launches are removed (without minus with)
+# Each resample gives both gaps from the same draw, so the difference is paired
+boot_change <- boot |>
+  mutate(change = gap_excl - gap_all) |>
+  summarize(
+    change_lo   = quantile(change, 0.025),
+    change_hi   = quantile(change, 0.975),
+    share_moves = mean(change > 0),     # how often removing early launches moves the gap toward commercial
+    .by = era
+  )
+
+boot_ci <- boot_ci |>
+  left_join(boot_change, by = "era") |>
+  mutate(change = gap_excl - gap_all)
+
+# Named values for the text (row 3 = 2018-2025)
+ci_late_change    <- c(boot_ci$change_lo[3], boot_ci$change_hi[3])
+share_moves_late  <- boot_ci$share_moves[3]
+```
+
+The final check is to retest the data by using bootstrap confidence intervals. The bootstrap picks launches randomly 1,000 times with replacement (some may be picked several times, some not at all). We then calculate the gap again for each resample. The 95% interval shows that the gap is real if the interval doesn't include 0. We run the test and obtain the following results:
+
+```{r}
+#| label: bootstrap-table
+#| code-summary: "Show bootstrap table code"
+
+pts <- \(x) number(x * 100, accuracy = 0.1, style_positive = "plus", style_negative = "minus")
+
+boot_ci |>
+  transmute(
+    era,
+    all    = paste0(pts(gap_all),  "  [", pts(all_lo),    ", ", pts(all_hi),    "]"),
+    excl   = paste0(pts(gap_excl), "  [", pts(excl_lo),   ", ", pts(excl_hi),   "]"),
+    change = paste0(pts(change),   "  [", pts(change_lo), ", ", pts(change_hi), "]"),
+    share_gov_ahead_all
+  ) |>
+  gt() |>
+  tab_header(
+    title    = "How Sure Are We? Gap With 95% Intervals",
+    subtitle = "Without early launches, the post-2018 gap could be zero"
+  ) |>
+  cols_label(
+    era  = "Era",
+    all  = md("Gap, all launches<br>*[95% interval]*"),
+    excl = md("Gap, without early launches<br>*[95% interval]*"),
+    change = md("Change in gap<br>*[95% interval]*"),
+    share_gov_ahead_all = md("Government ahead in<br>% of resamples")
+  ) |>
+  fmt_percent(share_gov_ahead_all, decimals = 0) |>
+  cols_align("center", columns = -era) |>
+  tab_source_note("1,000 bootstrap resamples of launches within each era and sector. An interval that includes 0 means the gap could be zero.") |>
+  tab_source_note("Source: Launch Library 2 (The Space Devs)") |>
+  cols_align("left", columns = era) |>
+  cols_width(era ~ px(100), c(all, excl, change) ~ px(190), share_gov_ahead_all ~ px(120)) |>
+  tab_style(style = cell_text(whitespace = "nowrap"),
+            locations = cells_body(columns = c(era, all, excl, change))) |>
+  rocket_theme()
+```
+
+1. The post-2018 government lead is real - an interval below 0, **`r number(gap_late_all * 100, accuracy = 0.1, style_negative = "minus")`** pts [**`r number(ci_late_all[1] * 100, accuracy = 0.1, style_negative = "minus")`**, **`r number(ci_late_all[2] * 100, accuracy = 0.1, style_negative = "minus")`**]. Government is ahead in **`r percent(share_gov_ahead_late, accuracy = 1)`** of resamples.
+2. When removing early launches, the lead could be 0, **`r number(gap_late_excl * 100, accuracy = 0.1, style_negative = "minus")`** pts [**`r number(ci_late_excl[1] * 100, accuracy = 0.1, style_negative = "minus")`**, **`r number(ci_late_excl[2] * 100, accuracy = 0.1, style_positive = "plus")`**] interval (includes 0).
+3. The change in the gap is also real and supports H2, **`r number((gap_late_excl - gap_late_all) * 100, accuracy = 0.1, style_positive = "plus")`** pts [**`r number(ci_late_change[1] * 100, accuracy = 0.1, style_positive = "plus")`**, **`r number(ci_late_change[2] * 100, accuracy = 0.1, style_positive = "plus")`**] interval (which stays above 0).
+4. Before 2018, there is no clear change (the change interval includes 0).
+
+### 7/ Answer to the SQ and Link to the OQ
+
+Our SQ is composed of two parts:
+
+1. **How has the gap changed from 2000 to 2025?** - the gap didn't grow or shrink, it flipped. Based on our three eras, we note no real gap (around **`r number(gap_era[1] * 100, accuracy = 0.1, style_negative = "minus")`** pts) for the 2000-2009 era, commercial ahead (**`r number(gap_era[2] * 100, accuracy = 0.1, style_positive = "plus")`** pts) in 2010-2017 and, finally, government ahead (**`r number(gap_era[3] * 100, accuracy = 0.1, style_negative = "minus")`** pts) in 2018-2025 (backed by the bootstrap test).
+2. **Is the shift linked to specific countries or to new providers?**
+
+    - Countries (H1): since countries and sectors overlap, most cells are n/a when a sector in a given country barely launches. We note that no country shows the flip on its own, and thus we cannot draw a conclusion on this hypothesis.
+    - New providers (H2): we note that the post-2018 flip comes mostly from new providers' first launches (which tend to fail a lot, as they lack experience). When removing them, about **`r percent(explained_main, accuracy = 1)`** of the government lead disappears (backed by the bootstrap test, holds in all five checks). Therefore, we conclude that the shift is mostly linked to new providers.
+
+We link those results back to our OQ - the reliability differs less by sector than by experience. Whether commercial providers' statistics look better or worse than government depends on the number of new providers in the mix. For example, China sees many new providers entering the mix after 2018, making commercial providers look worse than government ones.
+
+##### Objections and limitations
+
+We note some limitations in our method:
+
+1. H1 and H2 tend to mix together. As noted before, China's **`r number(gap_china_late * 100, accuracy = 0.1, style_negative = "minus")`** pts gap post-2018 comes mostly from new commercial providers (**`r percent(share_china_new, accuracy = 1)`** of its commercial launches). We cannot determine which one causes it.
+2. We counted experience per provider and not by rocket. Experienced providers such as SpaceX or Arianespace launch new rockets and are counted as experienced (although they are first flights). This may explain the remaining **`r number(gap_late_excl * 100, accuracy = 0.1, style_negative = "minus")`** pts.
+3. We also see that launches from new providers are stopped after a few failures. The 11th+ launches (with increased success rates) are mostly SpaceX's (the learning curve may look better than reality).
+4. The bootstrap test treats launches as independent. A provider-cluster bootstrap may provide wider intervals.
+
+Also, data limitations and choices made in this analysis could slightly bias the results (see Section 3.7).
+
+### Sources {.small-heading}
+
+- The Space Devs. *Launch Library 2 API*, production v2.3.0. <https://ll.thespacedevs.com>
+- McDowell, J. *General Catalog of Artificial Space Objects (GCAT)*, launch.tsv, snapshot of October 24, 2026. <https://planet4589.org/space/gcat/> (CC-BY)
+- Team Rocket. *STA9750-launch-reliability* (shared code repository: scripts 01-03). <https://github.com/Christopher-Orellana/STA9750-launch-reliability>
+- Team Rocket. *STA9750-launch-reliability-data* (shared data repository). <https://github.com/nd-10036/STA9750-launch-reliability-data>
+- Team Rocket. Mid-semester check-in (era definitions, GCAT join diagram).
+
+::: {.callout-note title="AI Usage Statement" collapse="true"}
+
+Claude was used to help develop the code in this project. All non-code text was written by me, without the use of any Generative AI tools. Help included answering my prompts about ideas for improving the code and the rendering (e.g. creating a Rocket theme), debugging code, cross-checking, improving tables etc. The code was run and assessed by me, and I made the decisions on the analysis myself. Additionally, Claude was used to provide explanations in very simple terms, additional background information on the topic (e.g. incumbent, new providers, SpaceX, joint ventures etc.), and to brainstorm ideas for the analysis.
+
+:::
+
