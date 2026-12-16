@@ -28,7 +28,7 @@ Last Updated: `r format(Sys.time(), "%A %B %d, %Y at %I:%M %p")`
 
 Hello world, welcome to my page! I'm Nastassjia Durand, a current graduate student at Baruch College - Business Analytics major, with a concentration in Data Analytics (graduating May 2027). 
 
-Orginially from Paris, France, I spent a total of 8 years abroad (5 in Oslo, Norway, 1 in Moscow, Russia and a little over 2 years in New York, US). My passion is learning - I love working on different projects, in different industries, going back to school to acquire new skills... All that with one objective - taking messy situations/problems, understanding them, leveraging internal and external knowledge to analyze these problems and offer tailored solutions. I love to navigate ambiguity/grey areas in order to make things work.
+Originally from Paris, France, I spent a total of 8 years abroad (5 in Oslo, Norway, 1 in Moscow, Russia and a little over 2 years in New York, US). My passion is learning - I love working on different projects, in different industries, going back to school to acquire new skills... All that with one objective - taking messy situations/problems, understanding them, leveraging internal and external knowledge to analyze these problems and offer tailored solutions. I love to navigate ambiguity/grey areas in order to make things work.
 
 [View my resume](https://drive.google.com/file/d/1kHyO8bsGBoVPsHCf8LeLtHCpUeYHT6xl/view?usp=sharing)
 
@@ -42,14 +42,14 @@ I've been working for 5+ years in project management, consulting and strategy, a
 - BNP Paribas (innovation and strategy)\
 - the MTA (public transportation)\
 
-My goal is simple - I want to become a kind of "hybrid", who can both speak technical and non-technical. I started in business, and now I aim to add the technical layer to drive transformation based on real information. I strongly believe that AI can allow us to be more efficient and productive, not by replacing us but by working with it, hand in hand (being an expert first before using the tool). This is where learning how to manipulate data and how to use the technology can be beneficial.
+My goal is simple - I want to become a kind of "hybrid", who can speak both technical and non-technical. I started in business, and now I aim to add the technical layer to drive transformation based on real information. I strongly believe that AI can allow us to be more efficient and productive, not by replacing us but by working with it, hand in hand (being an expert first before using the tool). This is where learning how to manipulate data and how to use the technology can be beneficial.
 
 I've already taken the next step in my career, leveraging my background and merging it with data analytics: this summer (2026), I did an internship at the MTA, within the LIRR Strategic Priorities team (Office of the President). The role blended strategy with data insights, to make strategic recommendations based on tangible internal data. I extracted, processed (cleaned), analyzed and translated data into actionable insights for leadership, on how to improve operations.
 
 #### Education
 
 **Baruch College | New York, NY**\
-Ms in Business Analytics | Concentration in Data Analytics | May 2027
+MS in Business Analytics | Concentration in Data Analytics | May 2027
 
 **ISC Paris Business School | Paris, France**\
 Master of Management | Consulting and Projects Financing | May 2022
@@ -58,20 +58,20 @@ Master of Management | Consulting and Projects Financing | May 2022
 Bachelor of Management | May 2020
 
 
-#### Data-Oriented Projects Portfolio (in progress): 
+#### Data-Oriented Projects Portfolio (in progress)
 
 
 ###### Baruch Coursework 
 - **NYPD Crime Dataset Analysis** | Python, pandas, SQLite | Built an end-to-end pipeline on 1M NYPD complaint records (2018–2019): API ingestion, cleaning, statistical analysis, visualization, and SQLite export.\
 - **Auto Ops DBMS Deployment** | MySQL, Flask | Designed a 16-table normalized MySQL database and Flask front end for an auto shop, from business requirements and data modeling to a working app.\
-- **Commercial vs. Government Rocket Launch Reliability** *(in progress)* | R, Quarto, GitHub | Team project on 3k launches (2000–2025). Merged the Launch Library 2 API with the GCAT launch catalog into the team's master dataset and built a shared data-loading setup (local → private repo → API). Analyzing how the reliability gap changed over time. See Group Project.\
-- **What Drives Champions League Qualification?** *(in progress)* | Python, scikit-learn | Built a 1,170-row dataset (Big Five European leagues, 12 seasons); modeling which performance metrics drive top-four finishes.\
-- **R Data Analysis Portfolio** *(in progress)* | R, Quarto, GitHub Pages | 3 published analyses, each from raw data to recommendations: Netflix viewership, U.S. transit agency emissions (NTD + EIA), 2026 midterm results. See Mini Projects.\
-- **GenAI at Work Dashboard** *(in progress)* | Tableau | Team dashboard on workplace GenAI adoption and time saved by occupation. Built the interactive section: KPI tiles, a "Your week with AI" time-savings calculator, and an AI vs. PC adoption comparison.\
-- **GenAI Candidate Screening Tool** *(in progress)* | LLM (Claude Projects) | Built an LLM-based HR tool that screens and shortlists candidates for a role.\
+- **Commercial vs. Government Rocket Launch Reliability** | R, Quarto, GitHub | Team project on 3k launches (2000–2025). Merged the Launch Library 2 API with the GCAT launch catalog into the team's master dataset and built a shared data-loading setup (local → private repo → API). Analyzed how the reliability gap changed over time. See Group Project.\
+- **What Drives Champions League Qualification?** | Python, pandas, statsmodels, scikit-learn | Team project on 1,074 team-seasons (Big Five European leagues, 2014/15–2024/25). Used logistic regression (odds ratios, AIC) and PCA to test which performance metrics drive top-four finishes, overall and league by league.\
+- **R Data Analysis Portfolio** | R, Quarto, GitHub Pages | 2 published analyses, each from raw data to recommendations: Netflix viewership and U.S. transit agency emissions (NTD + EIA). See Mini Projects.\
+- **GenAI at Work Dashboard** | Tableau | Team dashboard on workplace GenAI adoption and time saved by occupation. Built the interactive section: KPI tiles, a "Your week with AI" time-savings calculator, and an AI vs. PC adoption comparison.\
+- **GenAI Candidate Screening Tool** | LLM (Claude Projects) | Built an LLM-based HR tool that screens and shortlists candidates for a role.\
 
 ###### Professional Experience 
-- Rider verbatim analysis (MTA) - Python, pandas, scikit-learn, NLP - cleaned and analyzed ~17,000 rider verbatim and built branch-level insight dashboards (qualitative and quantitative) to deliver strategic recommendations to leadership\
-- Infrastructure fund/transaction benchmarking (BNP Paribas) - researched and reviewed 20+ infrastructure funds and 500+ transactions to analyze specific market positioning of interest to the team, and identified shifts in priorities\
+- **Rider Verbatim Analysis (MTA)** | Python, pandas, scikit-learn, NLP | Cleaned and analyzed ~17,000 rider verbatims and built branch-level insight dashboards to deliver strategic recommendations to leadership.\
+- **Infrastructure Fund & Transaction Benchmarking (BNP Paribas)** | Market research | Benchmarked 20+ infrastructure funds and 500+ transactions to assess market positioning and identify shifts in priorities.
 
 </div>
