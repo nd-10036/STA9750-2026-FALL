@@ -1,5 +1,8 @@
 ---
 title: "Commercial vs. Government Launch Reliability: How the Gap Changed, 2000-2025"
+subtitle: |
+  Team Rocket\
+  SQ 2 · How the commercial-government gap changed, and whether countries or new providers explain it
 author: "Nastassjia Durand"
 date: "2026-12-17"
 engine: knitr
@@ -33,6 +36,37 @@ h4 {
 form[class*="-table"] :is(td, th):has(> input[type="checkbox"]) {
   display: none;
 }
+
+/* ---- Header and OQ/SQ boxes ---- */
+#title-block-header.quarto-title-block {
+  background: #14213D;
+  color: #fff;
+  border-top: 5px solid #E07B39; border-radius: 0 0 6px 6px;
+  padding: 2rem 2rem 1.5rem; margin-bottom: 2.5rem;
+}
+#title-block-header .title { color: #fff; font-size: 2.1rem; line-height: 1.2; }
+#title-block-header .subtitle { color: #f3d7c2; font-size: 1.1rem; font-weight: 400; margin-top: 0.5rem; }
+#title-block-header .quarto-title-meta { margin-top: 1.25rem; }
+#title-block-header .quarto-title-meta-heading {
+  color: #c9d3e0; text-transform: uppercase; font-size: 0.72rem; letter-spacing: 0.06em;
+}
+#title-block-header .quarto-title-meta-contents,
+#title-block-header .quarto-title-meta-contents p,
+#title-block-header .code-tools-button { color: #fff; }
+
+/* OQ quote box */
+blockquote {
+  border-left: 4px solid #E07B39; background: #F5F2E9;
+  padding: 0.9rem 1.2rem; color: #14213D; font-size: 1rem;
+  border-radius: 0 4px 4px 0;
+}
+blockquote p { color: #14213D; }
+blockquote p:last-child { margin-bottom: 0; }
+
+/* SQ box: "tip" callout */
+.callout.callout-tip { border-left-color: #14213D !important; border-color: #DDD8CA; border-radius: 4px; }
+.callout.callout-tip .callout-header { background-color: #F5F2E9 !important; }
+.callout-tip .callout-title-container { font-weight: 650; color: #14213D; }
 </style>
 ```
 
@@ -40,6 +74,10 @@ form[class*="-table"] :is(td, th):has(> input[type="checkbox"]) {
 #| label: setup
 #| message: false
 #| code-summary: "Show setup code"
+packages <- c("tidyverse", "here", "gt", "scales", "gtExtras", "ggiraph", "callr")
+missing <- packages[!vapply(packages, requireNamespace, logical(1), quietly = TRUE)]
+if (length(missing)) install.packages(missing, repos = "https://cloud.r-project.org")
+
 library(tidyverse)
 library(here)
 library(gt)
@@ -108,26 +146,32 @@ ggplot_theme_rocket <- function() {
 
 ### 1/ Introduction
 
-Our Overarching Question is: *From 2000–2025, how does the reliability of launches differ between commercial and government providers, and what factors drive and help explain the difference?* Our goal is to find out:
+Our Overarching Question is:
+
+> **From 2000–2025, how does the reliability of launches differ between commercial and government providers, and what factors drive and help explain the difference?**
+
+Our goal is to find out:
 
 - if commercial providers are as reliable as government providers;
 - how new commercial providers change reliability (since there are a lot of new companies);
 - and whether governments (like the U.S.), which have increasingly been buying launches from commercial providers, can rely on commercial providers.
 
-For this analysis, we examine the question: *How has the reliability gap between commercial and government launches changed from 2000 to 2025, and are the shifts associated with specific countries or with new providers entering the market?*
+::: {.callout-tip title="My specific question (SQ2)" icon=false}
+In this report, I will answer: **How has the reliability gap between commercial and government launches changed from 2000 to 2025, and are the shifts associated with specific countries or with new providers entering the market?**
+:::
 
-We first examine the yearly gap across the time range 2000-2025 to see how the gap moves (grows, shrinks or flips). Then, we examine the factors that could affect the gap. For that, we test two hypotheses to see what could explain the change in reliability between government and commercial launches:
+First, I examine the yearly gap across the time range 2000-2025 to see how the gap moves (grows, shrinks or flips). Then, I examine the factors that could affect the gap. For that, I test two hypotheses to see what could explain the change in reliability between government and commercial launches:
 
 1. Countries (H1)
 2. New providers (H2)
 
-Finally, we check the robustness of our results with five sub-checks: removing SpaceX, changing how many early launches count, testing LL2 success labels using GCAT, removing suborbital launches, and using bootstrap confidence intervals. 
+Finally, I check the robustness of the results with five sub-checks: removing SpaceX, changing how many early launches count, testing LL2 success labels using GCAT, removing suborbital launches, and using bootstrap confidence intervals. 
 
 ### 2/ Data Acquisition and Cleaning
 
 #### 2.1 Two public sources
 
-We base our analysis on two sources:
+We base our overall analysis on two sources:
 
 1. Launch Library 2 (LL2) - a free 2.3.0 production API run by The Space Devs, a community that wants to make spaceflight data open to everyone, found [here](https://ll.thespacedevs.com/docs). We use 3 endpoints: `/launches/`, `/launcher_configurations/`, `/agencies/` and 2 lookup tables `/config/launch_statuses/` and `/config/agency_types/` (7 tables).
 2. GCAT - a catalog created by Jonathan McDowell (an astrophysicist), found on [planet4589.org](https://planet4589.org/) and distributed as a free TSV (October 24, 2026 snapshot). GCAT serves as an independent cross-check of our data.
@@ -165,7 +209,7 @@ sources_tbl |>
 
 #### 2.2 Loading the data
 
-The LL2 production API has a rate limit of 15 requests/hour. A full pull takes hours, so we decide to leverage cached data loaded in 3 fallback layers:
+The LL2 production API has a rate limit of 15 requests/hour. A full pull takes hours, so I decide to leverage cached data loaded in 3 fallback layers:
 
 1. Local copy
 2. Temporary public data repo (found at [STA9750-launch-reliability-data](https://github.com/nd-10036/STA9750-launch-reliability-data))
@@ -173,7 +217,7 @@ The LL2 production API has a rate limit of 15 requests/hour. A full pull takes h
 
 The import code lives in the group project's shared public repo (found at [STA9750-launch-reliability](https://github.com/Christopher-Orellana/STA9750-launch-reliability/tree/main/scripts)).
 
-We add a check in the loading code to confirm that every row is a unique launch.
+I add a check in the loading code to confirm that every row is a unique launch.
 
 ```{r}
 #| label: team-pipeline
@@ -283,7 +327,7 @@ n_sub         <- join_summary$launches[join_summary$type == "Suborbital"]
 share_sub     <- join_summary$share[join_summary$type == "Suborbital"]
 ```
 
-We chose to join the two sources to first conduct a cross-check with an independent catalog (and check for potential errors) and second get details on the failures. As LL2 provides 3 outcomes (success, partial failure and failure), GCAT adds granularity with a code indicating the reason for the failure. 
+I chose to join the two sources to first conduct a cross-check with an independent catalog (and check for potential errors) and second get details on the failures. As LL2 provides 3 outcomes (success, partial failure and failure), GCAT adds granularity with a code indicating the reason for the failure. 
 
 Below is a diagram outlining the join steps and outcome:
 
@@ -306,7 +350,7 @@ join_summary |>
   rocket_theme()
 ```
 
-We matched **`r scales::comma(n_matched)`** total launches, out of **`r scales::comma(n_total)`** LL2 launches, **`r scales::comma(n_orb_matched)`** of **`r scales::comma(n_orb)`** orbital launches, and **`r n_sub_matched`** of **`r n_sub`** suborbital launches. The counts for each join step (2,690, 192, 31) come from the `03_join_gcat.R` script (see the "Show GCAT join code" button below).
+**`r scales::comma(n_matched)`** total launches were matched out of **`r scales::comma(n_total)`** LL2 launches, **`r scales::comma(n_orb_matched)`** of **`r scales::comma(n_orb)`** orbital launches, and **`r n_sub_matched`** of **`r n_sub`** suborbital launches. The counts for each join step (2,690, 192, 31) come from the `03_join_gcat.R` script (see the "Show GCAT join code" button below).
   
 The GCAT join revealed three LL2 errors: Pegasus ST-5 (2006) is counted twice in LL2 (removed), a wrong designator where H3 / Michibiki 5 carried a Long March 12A’s ID (excluded from exact match) and a wrong date (the Pegasus duplicate had Mar 28 instead of Mar 22).
 
@@ -563,15 +607,15 @@ $$
 \text{Success rate} = \frac{\text{successes}}{\text{successes} + \text{failures} + \text{partial failures}}
 $$
 
-Based on this definition, partial failures are not counted as a success. Thus, this definition is stricter than GCAT's, which has a different definition (records only success or failure, so partial failures are recoded into one or the other, and evaluates the rocket, not the mission). Therefore, GCAT's definition can change the success rate results (and potentially the reliability gap). Later, in Section 6, we will conduct a robustness check to verify that the conclusion is not dependent on LL2's labels.
+Based on this definition, partial failures are not counted as a success. Thus, this definition is stricter than GCAT's, which has a different definition (records only success or failure, so partial failures are recoded into one or the other, and evaluates the rocket, not the mission). Therefore, GCAT's definition can change the success rate results (and potentially the reliability gap). Later, in Section 6, I will conduct a robustness check to verify that the conclusion is not dependent on LL2's labels.
 
-**Note:** records with undefined outcomes are excluded as a rule, but all **`r scales::comma(sum(LAUNCHES$analysis_eligible))`** of **`r scales::comma(nrow(LAUNCHES))`** launches are eligible in our data set.
+**Note:** records with undefined outcomes are excluded as a rule, but all **`r scales::comma(sum(LAUNCHES$analysis_eligible))`** of **`r scales::comma(nrow(LAUNCHES))`** launches are eligible in the data set.
 
 ### 3/ Data Quality and Exploration
 
 #### 3.1 Data structure
 
-In our data set, one row represents one launch. The dates range from **`r format(min(LAUNCHES$launch_date), "%B %d, %Y")`** to **`r format(max(LAUNCHES$launch_date), "%B %d, %Y")`**. 
+In the data set, one row represents one launch. The dates range from **`r format(min(LAUNCHES$launch_date), "%B %d, %Y")`** to **`r format(max(LAUNCHES$launch_date), "%B %d, %Y")`**. 
 
 ```{r}
 #| label: column-types
@@ -586,7 +630,7 @@ n_lgl   <- col_types[["logical"]]
 n_dates <- sum(col_types[names(col_types) %in% c("Date", "POSIXct")])
 ```
 
-We note **`r n_cols`** columns, with **`r n_text`** text, **`r n_num`** numeric, **`r n_lgl`** logical and **`r n_dates`** date types. 
+I note **`r n_cols`** columns, with **`r n_text`** text, **`r n_num`** numeric, **`r n_lgl`** logical and **`r n_dates`** date types. 
 
 For more details, see the full list below:
 
@@ -616,7 +660,7 @@ n_failures    <- nrow(failures)
 n_fail_no_desc <- sum(is.na(failures$failure_description))
 ```
 
-For this SQ2, we select key columns relevant to the analysis: date, sector, outcome and provider contain no missing values. The success rate and gap can be computed for every launch.
+For this SQ2, I select key columns relevant to the analysis: date, sector, outcome and provider contain no missing values. The success rate and gap can be computed for every launch.
 
 ```{r}
 #| label: eda-summary
@@ -628,7 +672,7 @@ LAUNCHES |>
   gt_plt_summary(title = "Key Variables for SQ2")
 ```
 
-We note a few gaps:
+I note a few gaps:
 
 - launch country is missing **`r scales::percent(miss_pad, accuracy = 0.1)`** (Sea Launch's ocean platform, plus 2 CNSA launches). This will be handled in 3.5
 - GCAT outcome is missing **`r scales::percent(miss_gcat, accuracy = 0.1)`** (unmatched launches)
@@ -700,7 +744,7 @@ outcome_xtab |>
 
 Since LL2 and GCAT have different definitions for outcomes (mission vs. rocket), disagreements arise (e.g. Columbia, 2003 - rocket worked, not the mission). **`r n_ll2_fail_gcat_success`** LL2 failures are GCAT successes and **`r n_ll2_success_gcat_fail`** the reverse. Partial failures have no equivalent in GCAT (with only 2 outcomes), where **`r n_partial_gcat_failure`** are counted as failures, and **`r n_partial_gcat_success`** as successes.
 
-We conclude that LL2's outcomes are reliable for this analysis (GCAT robustness check in Section 6).
+I conclude that LL2's outcomes are reliable for this analysis (GCAT robustness check in Section 6).
 
 #### 3.4 Sampling quality: the unknown sector
 
@@ -721,7 +765,7 @@ n_virgin         <- sum(unknown_tbl$n[unknown_tbl$provider_name == "Virgin Galac
 n_private_orb    <- sum(unknown_tbl$n[unknown_tbl$type == "Orbital" & unknown_tbl$agency_type == "Private"])
 ```
 
-Some providers are labeled "Private" or "Multinational" in LL2, coded with an unknown sector in our master file. We note **`r n_unknown`** launches as unknowns (**`r scales::percent(share_unknown, accuracy = 0.1)`**).
+Some providers are labeled "Private" or "Multinational" in LL2, coded with an unknown sector in our master file. I note **`r n_unknown`** launches as unknowns (**`r scales::percent(share_unknown, accuracy = 0.1)`**).
 
 ```{r}
 #| label: unknown-sector-table
@@ -749,7 +793,7 @@ unknown_tbl |>
   rocket_theme()
 ```
 
-They are mostly suborbital, including tourism with **`r n_unknown_sub`** suborbital, such as **`r n_virgin`** Virgin Galactic flights. There are **`r n_unknown_orb`** orbital launches (ESA and new private companies). We decide to exclude the unknowns (see Section 3.7 for team rules).
+They are mostly suborbital, including tourism with **`r n_unknown_sub`** suborbital, such as **`r n_virgin`** Virgin Galactic flights. There are **`r n_unknown_orb`** orbital launches (ESA and new private companies). I decide to exclude the unknowns (see Section 3.7 for team rules).
 
 #### 3.5 Classification: provider country
 
@@ -798,9 +842,9 @@ n_fixes          <- nrow(country_fixes)
 n_launches_fixed <- sum(LAUNCHES$provider_id %in% country_fixes$provider_id)
 ```
 
-`pad_country` records the place where a rocket launches, not the country to which it belongs. For example, Russia launches mostly from Kazakhstan and European providers from French Guiana. We recode **`r n_fixes`** of **`r n_providers`** providers, covering **`r scales::comma(n_launches_fixed)`** launches.
+`pad_country` records the place where a rocket launches, not the country to which it belongs. For example, Russia launches mostly from Kazakhstan and European providers from French Guiana. I recode **`r n_fixes`** of **`r n_providers`** providers, covering **`r scales::comma(n_launches_fixed)`** launches.
 
-Since SQ2 investigates specific countries, we assign countries to joint ventures with partners from several countries (e.g. Sea Launch). For them, we recode to the country that builds the rocket (see table below for details).
+Since SQ2 investigates specific countries, I assign countries to joint ventures with partners from several countries (e.g. Sea Launch). For them, I recode to the country that builds the rocket (see table below for details).
 
 ::: {.callout-note title="Show the provider country corrections (16 providers)" collapse="true"}
 
@@ -840,7 +884,7 @@ n_spacex     <- sum(commercial$provider_name == "SpaceX")
 spacex_share <- n_spacex / nrow(commercial)
 ```
 
-We note a sharp growth from around 2015 for commercial launches, whereas government remains steady. SpaceX dominates commercial launches, with **`r scales::percent(spacex_share, accuracy = 1)`** (**`r scales::comma(n_spacex)`**).
+I note a sharp growth from around 2015 for commercial launches, whereas government remains steady. SpaceX dominates commercial launches, with **`r scales::percent(spacex_share, accuracy = 1)`** (**`r scales::comma(n_spacex)`**).
 
 ```{r}
 #| label: eda-volume-sparkline
@@ -871,7 +915,7 @@ LAUNCHES |>
   rocket_theme()
 ```
 
-Since the launch volume differs over time and between sectors, we choose to group years into eras and use bootstrap confidence intervals, while also checking the results with and without SpaceX.
+Since the launch volume differs over time and between sectors, I choose to group years into eras (as they matched initial exploration patterns I found around 2010 and 2018) and use bootstrap confidence intervals, while also checking the results with and without SpaceX.
 
 #### 3.7 Data decisions
 
@@ -1053,7 +1097,7 @@ p_yearly <- ggplot(yearly, aes(x = year, y = rate, color = sector)) +
 girafe(ggobj = p_yearly, width_svg = 9, height_svg = 5)
 ```
 
-Overall, success rates move roughly between 80% and 100%, indicating that both sectors succeed most of the time. We note that both sectors move differently (e.g. when one dips, the other does not necessarily dip). 
+Overall, success rates move roughly between 80% and 100%, indicating that both sectors succeed most of the time. I note that both sectors move differently (e.g. when one dips, the other does not necessarily dip). 
 
 The biggest dips happen in different years: **`r worst_gov_year`** (**`r percent(worst_gov_rate, accuracy = 0.1)`**) for government, and **`r worst_comm_year`** (**`r percent(worst_comm_rate, accuracy = 0.1)`**) for commercial.
 
@@ -1101,7 +1145,7 @@ p_gap <- ggplot(yearly_gap, aes(x = year, y = gap, fill = gap > 0)) +
 girafe(ggobj = p_gap, width_svg = 9, height_svg = 5)
 ```
 
-According to the chart, commercial launches lead in **`r n_years_comm_ahead`** of **`r n_years_total`** years. There is no steady trend before 2010 (where the gap jumps from year to year). However, we note a clear pattern after, where commercial launches are ahead for most of the 2010s, and then government launches are ahead in **`r n_gov_ahead_since_2018`** of **`r n_years_since_2018`** years since 2018. This indicates that the gap is not growing or shrinking - it reverses.
+According to the chart, commercial launches lead in **`r n_years_comm_ahead`** of **`r n_years_total`** years. There is no steady trend before 2010 (where the gap jumps from year to year). However, I note a clear pattern after, where commercial launches are ahead for most of the 2010s, and then government launches are ahead in **`r n_gov_ahead_since_2018`** of **`r n_years_since_2018`** years since 2018. This indicates that the gap is not growing or shrinking - it reverses.
 
 #### 4.3 Three eras
 
@@ -1137,18 +1181,18 @@ The gap flips across the three eras: a near-zero gap in 2000-2009 (**`r number(g
 
 **Note:** a similar pattern showed up earlier during our mid-semester check-in before this cleaning (not dependent on the cleaning).
 
-After this analysis, we wonder: why does the gap flip? SQ2 addresses two hypotheses that will be developed in Analysis 2.
+After this analysis, I wonder: why does the gap flip? SQ2 addresses two hypotheses that will be developed in Analysis 2.
 
 ### 5/ Analysis 2: Why the Gap Flips
 
 #### 5.1 Setup
 
-To split providers into two categories (old vs. new), we define each category:
+To split providers into two categories (old vs. new), I define each category:
 
-1. Incumbent = providers already launching in 2000-2002
-2. New provider = first launch after 2002
+1. Incumbent = providers already launching in 2000-2002 (since they were already flying when the study starts)
+2. New provider = first launch after 2002 
 
-We define new providers' early launches as the first 5 launches. We note some exceptions in the data set, where some providers appear late in the time frame but aren't really new providers. They are composed of renamed companies or mergers flying old rockets (e.g. ULA = Boeing + Lockheed). Please see the table below for details.
+I define new providers' early launches as the first 5 launches, where success rates are lowest (48% at the start). I run a check with the first 10 launches later in Section 6 to test that choice. I note some exceptions in the data set, where some providers appear late in the time frame but aren't really new providers. They are composed of renamed companies or mergers flying old rockets (e.g. ULA = Boeing + Lockheed). Please see the table below for details.
 
 ```{r}
 #| label: incumbent-status
@@ -1232,7 +1276,7 @@ incumbent_fixes |>
 
 #### 5.2 H1: Country
 
-For the first hypothesis, we want to determine whether the flip appears in every country or only some (which will help in assessing if it coincides with countries).
+For the first hypothesis, I want to determine whether the flip appears in every country or only some (which will help in assessing if it coincides with countries).
 
 ```{r}
 #| label: country-calc
@@ -1276,7 +1320,7 @@ share_china_new <- ANALYSIS |>
   pull(share)
 ```
 
-We draw the following heatmap, which shows the gap (commercial - government) for each country. 
+I draw the following heatmap, which shows the gap (commercial - government) for each country. 
 
 ```{r}
 #| label: country-heatmap
@@ -1327,13 +1371,13 @@ p_country <- ggplot(country_tiles, aes(x = era, y = country_group, fill = gap)) 
 girafe(ggobj = p_country, width_svg = 8, height_svg = 4.5)
 ```
 
-Not one demonstrates a full flip on its own (commercial ahead, then government ahead). We also see that most cells contain n/a, meaning that across available countries, one sector barely launches (e.g. the U.S. moves from government to commercial launches).
+Not one demonstrates a full flip on its own (commercial ahead, then government ahead). I also see that most cells contain n/a, meaning that across available countries, one sector barely launches (e.g. the U.S. moves from government to commercial launches).
 
-We conclude that H1 cannot be fully tested, as countries and sectors overlap. 
+I conclude that H1 cannot be fully tested, as countries and sectors overlap. 
 
-**Note:** we observe that China moves suddenly from two eras with n/a (very few commercial launches) to a dominant government lead in the last era (**`r number(gap_china_late * 100, accuracy = 0.1, style_negative = "minus")`** pts in 2018-2025). China's commercial launches after 2018 also come mostly from new companies (**`r percent(share_china_new, accuracy = 1)`** of launches).
+**Note:** I observe that China moves suddenly from two eras with n/a (very few commercial launches) to a dominant government lead in the last era (**`r number(gap_china_late * 100, accuracy = 0.1, style_negative = "minus")`** pts in 2018-2025). China's commercial launches after 2018 also come mostly from new companies (**`r percent(share_china_new, accuracy = 1)`** of launches).
 
-To get more details, we build an interactive panel, which provides granularity on launches across the whole time range, and launches behind each era's rates. Success rates of launches can be examined based on the country, the sector (government, commercial) and minimum launches per year selection.
+To get more details, I build an interactive panel, which provides granularity on launches across the whole time range, and launches behind each era's rates. Success rates of launches can be examined based on the country, the sector (government, commercial) and minimum launches per year selection.
 
 ```{r}
 #| label: panel-data
@@ -1442,7 +1486,7 @@ Inputs.table(eraSummary, {
 })
 ```
 
-We also provide a table with all launches, success rate and gap for each country, based on the sector.
+I also provide a table with all launches, success rate and gap for each country, based on the sector.
 
 ::: {.callout-note title="Country details: exact launches and success rates" collapse="true"}
 
@@ -1517,7 +1561,7 @@ share_new_comm_late <- share_new_comm$share[share_new_comm$era == "2018-2025"]
 
 Hypothesis 2 focuses on whether new providers' entry could explain the flip between government and commercial launches.
 
-The question is: do new providers fail more early on? A new company, launching rockets for the first time may experience more failures compared to settled providers. We take a look at the "learning curve" to assess how often new providers' launches fail during their first launches.
+The question is: do new providers fail more early on? A new company, launching rockets for the first time may experience more failures compared to settled providers. I take a look at the "learning curve" to assess how often new providers' launches fail during their first launches.
 
 ```{r}
 #| label: learning-chart
@@ -1554,9 +1598,9 @@ p_learning <- ggplot(learning, aes(x = launch_bin, y = rate)) +
 girafe(ggobj = p_learning, width_svg = 9, height_svg = 5)
 ```
 
-This chart shows new providers' success rate by launch number (1st try, 2nd, etc.). We note that the first 3 launches range from **`r percent(rate_first, accuracy = 1)`** to **`r percent(learning$rate[learning$launch_bin == "3rd"], accuracy = 1)`** and plateau around 75% until the 11th launch (which is the first time it matches incumbents' success rate of **`r percent(rate_incumbent, accuracy = 1)`**, where new providers' launches reach **`r percent(rate_11plus, accuracy = 1)`**).
+This chart shows new providers' success rate by launch number (1st try, 2nd, etc.). I note that the first 3 launches range from **`r percent(rate_first, accuracy = 1)`** to **`r percent(learning$rate[learning$launch_bin == "3rd"], accuracy = 1)`** and plateau around 75% until the 11th launch (which is the first time it matches incumbents' success rate of **`r percent(rate_incumbent, accuracy = 1)`**, where new providers' launches reach **`r percent(rate_11plus, accuracy = 1)`**).
 
-We conclude that new providers fail several times at first, before improving (by learning) and equaling older providers. We hypothesize that a lower success rate for new providers, most of which are commercial, pulls the rate down and puts government ahead in that last era. Indeed, their share moves from **`r percent(share_new_comm$share[share_new_comm$era == "2000-2009"], accuracy = 1)`** in 2000-2009, **`r percent(share_new_comm$share[share_new_comm$era == "2010-2017"], accuracy = 1)`** in 2010-2017 to finally jump to **`r percent(share_new_comm_late, accuracy = 1)`** in 2018-2025 (a small percentage but with failures a third of the time, enough to move the gap).
+I conclude that new providers fail several times at first, before improving (by learning) and equaling older providers. I hypothesize that a lower success rate for new providers, most of which are commercial, pulls the rate down and puts government ahead in that last era. Indeed, their share moves from **`r percent(share_new_comm$share[share_new_comm$era == "2000-2009"], accuracy = 1)`** in 2000-2009, **`r percent(share_new_comm$share[share_new_comm$era == "2010-2017"], accuracy = 1)`** in 2010-2017 to finally jump to **`r percent(share_new_comm_late, accuracy = 1)`** in 2018-2025 (a small percentage but with failures a third of the time, enough to move the gap).
 
 ##### Key test
 
@@ -1586,7 +1630,7 @@ gap_late_all  <- era_compare$gap_all[3]
 gap_late_excl <- era_compare$gap_excl[3]
 ```
 
-We test this last hypothesis by computing the success rates and gap (with new providers' first launches) against the same metrics but removing the first 5 launches of new providers. 
+I test this last hypothesis by computing the success rates and gap (with new providers' first launches) against the same metrics but removing the first 5 launches of new providers. 
 
 ```{r}
 #| label: key-test-arrows
@@ -1639,17 +1683,17 @@ p_arrows <- ggplot(arrows_df, aes(y = era)) +
 girafe(ggobj = p_arrows, width_svg = 9, height_svg = 4)
 ```
 
-We observe that the gap changes: in 2018-2025, the gap shrinks from **`r number(gap_late_all * 100, accuracy = 0.1, style_negative = "minus")`** to **`r number(gap_late_excl * 100, accuracy = 0.1, style_negative = "minus")`** points. Government is still ahead, but the interpretation changes.
+I observe that the gap changes: in 2018-2025, the gap shrinks from **`r number(gap_late_all * 100, accuracy = 0.1, style_negative = "minus")`** to **`r number(gap_late_excl * 100, accuracy = 0.1, style_negative = "minus")`** points. Government is still ahead, but the interpretation changes.
 
-We conclude that, when removing early launches, the government's lead shrinks by **`r percent(1 - gap_late_excl / gap_late_all, accuracy = 1)`**. The post-2018 flip is therefore mostly caused by new providers' early failures. However, it doesn't disappear, meaning that something else might explain the gap (see Section 6). 
+I conclude that, when removing early launches, the government's lead shrinks by **`r percent(1 - gap_late_excl / gap_late_all, accuracy = 1)`**. The post-2018 flip is therefore mostly caused by new providers' early failures. However, it doesn't disappear, meaning that something else might explain the gap (see Section 6). 
 
 #### 5.4 Takeaway
 
-H1 cannot fully be tested, because country and sector overlap. H2 can explain that the reliability gap changes because of the experience in the field more than the sector. However, do the choices made for each analysis reflect the actual situation? We test the robustness of our results next.
+H1 cannot fully be tested, because country and sector overlap. H2 can explain that the reliability gap changes because of the experience in the field more than the sector. However, do the choices made for each analysis reflect the actual situation? I test the robustness of my results next.
 
 ### 6/ Robustness
 
-In this section, we test whether our main finding survives if we change our data choices. We select the following five tests:
+In this section, I test whether my main finding survives if I change my data choices. I select the following five tests:
 
 1. Removing SpaceX (**`r scales::percent(spacex_share, accuracy = 1)`** of commercial launches)
 2. Changing N = 5 to N = 10 early launches
@@ -1657,7 +1701,7 @@ In this section, we test whether our main finding survives if we change our data
 4. Removing suborbital launches (test flights)
 5. Using bootstrap confidence intervals
 
-#### 6.1 Changing our choices
+#### 6.1 Changing my choices
 
 ```{r}
 #| label: robustness-calc
@@ -1741,7 +1785,7 @@ robust_tbl |>
   rocket_theme()
 ```
 
-Based on the results, the flip holds in **`r n_flip_holds`** of **`r nrow(robust_tbl)`** checks - we get the same pattern when recalculating it in different ways. Early launches of new providers explain **`r percent(explained_main, accuracy = 1)`** of the post-2018 government lead (it stays above half in all checks). When removing SpaceX, the government lead is much bigger, with **`r number(robust_tbl$gap_late[2] * 100, accuracy = 0.1, style_negative = "minus")`** pts (compared to **`r number(robust_tbl$gap_late[1] * 100, accuracy = 0.1, style_negative = "minus")`** pts before removing SpaceX). Finally, when we remove suborbital launches the lead is thin, with **`r number(robust_tbl$gap_late[5] * 100, accuracy = 0.1, style_negative = "minus")`** pts. When removing early launches as well (**`r percent(robust_tbl$explained[5], accuracy = 1)`** of the lead explained), the gap disappears completely and leans slightly toward commercial.
+Based on the results, the flip holds in **`r n_flip_holds`** of **`r nrow(robust_tbl)`** checks - I get the same pattern when recalculating it in different ways. Early launches of new providers explain **`r percent(explained_main, accuracy = 1)`** of the post-2018 government lead (it stays above half in all checks). When removing SpaceX, the government lead is much bigger, with **`r number(robust_tbl$gap_late[2] * 100, accuracy = 0.1, style_negative = "minus")`** pts (compared to **`r number(robust_tbl$gap_late[1] * 100, accuracy = 0.1, style_negative = "minus")`** pts before removing SpaceX). Finally, when I remove suborbital launches the lead is thin, with **`r number(robust_tbl$gap_late[5] * 100, accuracy = 0.1, style_negative = "minus")`** pts. When removing early launches as well (**`r percent(robust_tbl$explained[5], accuracy = 1)`** of the lead explained), the gap disappears completely and leans slightly toward commercial.
 
 **Note:** in check 4, each provider's launch number still counts all launches (including suborbital launches, since they count as real experience).
 
@@ -1799,7 +1843,7 @@ ci_late_change    <- c(boot_ci$change_lo[3], boot_ci$change_hi[3])
 share_moves_late  <- boot_ci$share_moves[3]
 ```
 
-The final check is to retest the data by using bootstrap confidence intervals. The bootstrap picks launches randomly 1,000 times with replacement (some may be picked several times, some not at all). We then calculate the gap again for each resample. The 95% interval shows that the gap is real if the interval doesn't include 0. We run the test and obtain the following results:
+The final check is to retest the data by using bootstrap confidence intervals. The bootstrap picks launches randomly 1,000 times with replacement (some may be picked several times, some not at all). I then calculate the gap again for each resample. The 95% interval shows that the gap is real if the interval doesn't include 0. I run the test and obtain the following results:
 
 ```{r}
 #| label: bootstrap-table
@@ -1838,31 +1882,70 @@ boot_ci |>
   rocket_theme()
 ```
 
-1. The post-2018 government lead is real - an interval below 0, **`r number(gap_late_all * 100, accuracy = 0.1, style_negative = "minus")`** pts [**`r number(ci_late_all[1] * 100, accuracy = 0.1, style_negative = "minus")`**, **`r number(ci_late_all[2] * 100, accuracy = 0.1, style_negative = "minus")`**]. Government is ahead in **`r percent(share_gov_ahead_late, accuracy = 1)`** of resamples.
+1. The post-2018 government lead is real at the launch level - an interval below 0, **`r number(gap_late_all * 100, accuracy = 0.1, style_negative = "minus")`** pts [**`r number(ci_late_all[1] * 100, accuracy = 0.1, style_negative = "minus")`**, **`r number(ci_late_all[2] * 100, accuracy = 0.1, style_negative = "minus")`**]. Government is ahead in **`r percent(share_gov_ahead_late, accuracy = 1)`** of resamples.
 2. When removing early launches, the lead could be 0, **`r number(gap_late_excl * 100, accuracy = 0.1, style_negative = "minus")`** pts [**`r number(ci_late_excl[1] * 100, accuracy = 0.1, style_negative = "minus")`**, **`r number(ci_late_excl[2] * 100, accuracy = 0.1, style_positive = "plus")`**] interval (includes 0).
-3. The change in the gap is also real and supports H2, **`r number((gap_late_excl - gap_late_all) * 100, accuracy = 0.1, style_positive = "plus")`** pts [**`r number(ci_late_change[1] * 100, accuracy = 0.1, style_positive = "plus")`**, **`r number(ci_late_change[2] * 100, accuracy = 0.1, style_positive = "plus")`**] interval (which stays above 0).
+3. The change in the gap is also real at the launch level and supports H2, **`r number((gap_late_excl - gap_late_all) * 100, accuracy = 0.1, style_positive = "plus")`** pts [**`r number(ci_late_change[1] * 100, accuracy = 0.1, style_positive = "plus")`**, **`r number(ci_late_change[2] * 100, accuracy = 0.1, style_positive = "plus")`**] interval (which stays above 0).
 4. Before 2018, there is no clear change (the change interval includes 0).
 
 ### 7/ Answer to the SQ and Link to the OQ
 
-Our SQ is composed of two parts:
+My SQ is composed of two parts:
 
-1. **How has the gap changed from 2000 to 2025?** - the gap didn't grow or shrink, it flipped. Based on our three eras, we note no real gap (around **`r number(gap_era[1] * 100, accuracy = 0.1, style_negative = "minus")`** pts) for the 2000-2009 era, commercial ahead (**`r number(gap_era[2] * 100, accuracy = 0.1, style_positive = "plus")`** pts) in 2010-2017 and, finally, government ahead (**`r number(gap_era[3] * 100, accuracy = 0.1, style_negative = "minus")`** pts) in 2018-2025 (backed by the bootstrap test).
+1. **How has the gap changed from 2000 to 2025?** - the gap didn't grow or shrink, it flipped. Based on my three eras, I note no real gap (around **`r number(gap_era[1] * 100, accuracy = 0.1, style_negative = "minus")`** pts) for the 2000-2009 era, commercial ahead (**`r number(gap_era[2] * 100, accuracy = 0.1, style_positive = "plus")`** pts) in 2010-2017 and, finally, government ahead (**`r number(gap_era[3] * 100, accuracy = 0.1, style_negative = "minus")`** pts) in 2018-2025 (backed by the bootstrap test).
 2. **Is the shift linked to specific countries or to new providers?**
 
-    - Countries (H1): since countries and sectors overlap, most cells are n/a when a sector in a given country barely launches. We note that no country shows the flip on its own, and thus we cannot draw a conclusion on this hypothesis.
-    - New providers (H2): we note that the post-2018 flip comes mostly from new providers' first launches (which tend to fail a lot, as they lack experience). When removing them, about **`r percent(explained_main, accuracy = 1)`** of the government lead disappears (backed by the bootstrap test, holds in all five checks). Therefore, we conclude that the shift is mostly linked to new providers.
+    - Countries (H1): since countries and sectors overlap, most cells are n/a when a sector in a given country barely launches. I note that no country shows the flip on its own, and thus I cannot draw a conclusion on this hypothesis.
+    - New providers (H2): I note that the post-2018 flip comes mostly from new providers' first launches (which tend to fail a lot, as they lack experience). When removing them, about **`r percent(explained_main, accuracy = 1)`** of the government lead disappears (backed by the bootstrap test, holds in all five checks, less certain at the provider level, see Objections and limitations). Therefore, I conclude that the shift is mostly linked to new providers.
 
-We link those results back to our OQ - the reliability differs less by sector than by experience. Whether commercial providers' statistics look better or worse than government depends on the number of new providers in the mix. For example, China sees many new providers entering the mix after 2018, making commercial providers look worse than government ones.
+I link those results back to our OQ - the reliability differs less by sector than by experience. Whether commercial providers' statistics look better or worse than government depends on the number of new providers in the mix. For example, China sees many new providers entering the mix after 2018, making commercial providers look worse than government ones.
+
+Finally, given that established commercial providers are about as reliable as government ones (**`r number(gap_late_excl * 100, accuracy = 0.1, style_negative = "minus")`** pts after 2018 without new providers' early launches), practical advice to governments when assessing providers would be to look at the provider's track record (to see if they have launched enough times to be reliable).
 
 ##### Objections and limitations
 
-We note some limitations in our method:
+I note some limitations in my method:
 
-1. H1 and H2 tend to mix together. As noted before, China's **`r number(gap_china_late * 100, accuracy = 0.1, style_negative = "minus")`** pts gap post-2018 comes mostly from new commercial providers (**`r percent(share_china_new, accuracy = 1)`** of its commercial launches). We cannot determine which one causes it.
-2. We counted experience per provider and not by rocket. Experienced providers such as SpaceX or Arianespace launch new rockets and are counted as experienced (although they are first flights). This may explain the remaining **`r number(gap_late_excl * 100, accuracy = 0.1, style_negative = "minus")`** pts.
-3. We also see that launches from new providers are stopped after a few failures. The 11th+ launches (with increased success rates) are mostly SpaceX's (the learning curve may look better than reality).
-4. The bootstrap test treats launches as independent. A provider-cluster bootstrap may provide wider intervals.
+1. H1 and H2 tend to mix together. As noted before, China's **`r number(gap_china_late * 100, accuracy = 0.1, style_negative = "minus")`** pts gap post-2018 comes mostly from new commercial providers (**`r percent(share_china_new, accuracy = 1)`** of its commercial launches). I cannot determine which one causes it.
+2. I counted experience per provider and not by rocket. Experienced providers such as SpaceX or Arianespace launch new rockets and are counted as experienced (although they are first flights). This may explain the remaining **`r number(gap_late_excl * 100, accuracy = 0.1, style_negative = "minus")`** pts.
+3. I also see that launches from new providers are stopped after a few failures. The 11th+ launches (with increased success rates) are mostly SpaceX's (the learning curve may look better than reality).
+4. The bootstrap test treats launches as independent. An additional provider-cluster bootstrap test is run below.
+
+```{r}
+#| label: bootstrap-provider
+#| code-summary: "Show provider-level bootstrap code (1,000 resamples of providers)"
+
+# Resample whole providers (with all their launches) instead of single launches,
+# keeping the same number of providers per sector
+set.seed(9750)
+providers <- distinct(ANALYSIS, provider_id, sector)
+
+boot_prov <- map(1:B, \(b) {
+  providers |>
+    slice_sample(prop = 1, replace = TRUE, by = sector) |>
+    mutate(draw = row_number()) |>   # a provider picked twice counts twice
+    inner_join(ANALYSIS, by = c("provider_id", "sector"), relationship = "many-to-many") |>
+    era_gaps()
+}) |>
+  list_rbind() |>
+  filter(era == "2018-2025")
+
+# Named values for the text
+prov_ci_all    <- quantile(boot_prov$gap_all, c(0.025, 0.975))
+prov_ci_change <- quantile(boot_prov$gap_excl - boot_prov$gap_all, c(0.025, 0.975))
+prov_gov_ahead <- mean(boot_prov$gap_all < 0)
+prov_shrinks   <- mean(boot_prov$gap_excl > boot_prov$gap_all)
+```
+
+::: {.callout-warning title="Re-running the bootstrap by provider"}
+
+I re-run the bootstrap by resampling whole providers (since the current test treats launches as independent). See the results below:
+
+1. Government ahead in **`r percent(prov_gov_ahead, accuracy = 1)`** of resamples, 95% interval **`r pts(prov_ci_all[1])`** to **`r pts(prov_ci_all[2])`** pts (includes 0).
+2. The gap shrinks without early launches in **`r percent(prov_shrinks, accuracy = 1)`** of resamples, change interval **`r pts(prov_ci_change[1])`** to **`r pts(prov_ci_change[2])`** pts (includes 0).
+
+I note a similar direction. However, the results are now less certain at the provider level. I suppose that it is largely because SpaceX represents **`r scales::percent(spacex_share, accuracy = 1)`** of commercial launches.
+
+:::
 
 Also, data limitations and choices made in this analysis could slightly bias the results (see Section 3.7).
 
