@@ -1,0 +1,256 @@
+---
+title: "Commercial vs. Government Rocket Launch Reliability"
+subtitle: "Team Rocket | Final Summary Report | 2000-2025"
+author:
+  - Nevena Kolarevic
+  - Nastassjia Durand
+  - Kelly Kim
+  - Andrew Wilber
+  - Christopher Orellana
+format:
+  html:
+    theme: lux
+    toc: true
+    toc-location: right
+    toc-depth: 2
+    toc-title: "In this report"
+    number-sections: false
+    embed-resources: true
+    include-in-header:
+      text: |
+        <style>
+        body { color: #192b3a; line-height: 1.65; }
+        h1, h2, h3 { color: #112747; }
+        h2 { border-bottom: 2px solid #d78b52; padding-bottom: .3rem; }
+        a { color: #ac490a; }
+        .quarto-float-caption { color: #36495b; }
+        main h3 + p a {font-size:.94em; font-weight:500;}
+        main table thead {background:#112747; color:white;}
+        main table thead th {background:#112747!important; color:white!important;}
+        main table {font-variant-numeric:tabular-nums;}
+        @media (max-width: 600px) { main table {font-size: .8rem; table-layout:auto; width:100%;} main table :is(th,td){overflow-wrap:anywhere; hyphens:auto; padding:.3rem .15rem!important;} main table:first-of-type th:first-child {width:24%;} }
+        main figure {margin:1.6rem 0;}
+        #title-block-header {border-top:5px solid #E17B39;padding-top:1.2rem;}
+        </style>
+---
+
+## Our answer in brief
+
+From 2000 through 2025, commercial providers succeeded on 94.80% of launches and government providers on 94.42%. That works out to about four more successes per 1,000 launches for commercial providers.
+
+We wouldn't pick a provider based on that small difference. The lead changed hands over time, and a few rocket designs accounted for about a quarter of unsuccessful launches in each group.
+
+## Why this question matters
+
+How much does launch reliability differ between commercial and government providers, and what helps explain that difference?
+
+A failed launch can cost a team its satellite. A partial failure can leave it in the wrong orbit. Either way, the team may have to wait for another flight.
+
+We started with the organization responsible for the launch. A commercial company launching a government satellite still counts as a commercial provider. We then asked whether the two groups flew similar missions, how the comparison changed as new providers entered the market, and how much experience their rockets had. Finally, we looked at where failures were concentrated and what happened afterward.
+
+## What earlier research tells us
+
+Wagenblast's thesis and the 2024 study by Wagenblast and Bettinger both reported an average annual success rate of about 95%. Their joint study covered 1,873 launches from 2000 through 2022 and grouped missions by purpose. We extended the comparison through 2025 and grouped launches by who flew the rocket. That let us ask whether the commercial and government success rates stayed as close over time as they looked overall.
+
+Moore found that U.S. and European rocket families with more flight experience generally had better launch records. Guikema and Paté-Cornell estimated that about one in three first flights failed. In our orbital sample, it was closer to one in five. The studies covered different periods and designs. We followed Guikema and Paté-Cornell in looking closely at the first five flights, but we counted a provider's first five launches separately from a rocket design's first five flights.
+
+Go and colleagues traced 46% of failed flights in their study of 795 U.S. orbital launches to propulsion problems. Ayala Fernández and colleagues also identified propulsion, separation and flight control as common sources of failure. In our records, engine and propulsion problems accounted for about half of failures in each sector. We checked whether a few designs accounted for a large share of all unsuccessful launches.
+
+NASA documented a 32-month wait between the Challenger accident and the next shuttle flight. A provider can fly another rocket in the meantime. That's why we tracked both the provider's next success and the next success of the design that failed.
+
+## Which launches did we count?
+
+We combined [Launch Library 2](https://ll.thespacedevs.com/) records from The Space Devs with Jonathan McDowell's [General Catalog of Artificial Space Objects](https://planet4589.org/space/gcat/) (GCAT, CC BY). The first gave us the provider, rocket and outcome. The second helped us check matches, identify failure stages and trace earlier flights.
+
+After removing a duplicate, we had 2,959 records. We left out 76 where we couldn't classify the provider and counted United Space Alliance's Shuttle flights as government launches. Our main comparison includes tests, first flights and suborbital launches. We divided full successes by all launches with a known outcome. Both partial and complete failures count as unsuccessful.
+
+| Provider | Launches | Full successes | Partial failures | Complete failures |
+|:--|--:|--:|--:|--:|
+| Commercial | 1,557 | 1,476 | 13 | 68 |
+| Government | 1,326 | 1,252 | 6 | 68 |
+
+A provider's classification can change over time, and an orbit alone can't tell us how difficult a mission was.
+
+## What we found
+
+### Comparing similar missions
+
+[Nevena Kolarevic · Individual report](https://nevenakolarevic-creator.github.io/STA9750-2026-FALL/individual_report.html)
+
+Commercial and government providers don't fly the same mix of missions, so a simple comparison could be unfair. We grouped launches by target orbit and gave both sectors the same mix. The commercial lead dropped from 0.38 to 0.18 percentage points. The 95% confidence interval ranged from a 1.41-point government lead to a 1.84-point commercial lead. For similar orbits, the sectors were basically tied.
+
+The direction varied by destination. Commercial providers did better on geostationary launches, 98.3% versus 94.8%. Government providers did better on sun-synchronous launches, 95.2% versus 92.3%. These are broad groups, and some records have no orbit listed. Without SpaceX, government providers came out about two points ahead after matching orbits.
+
+The suborbital comparison shows why the number of flights matters. All five government launches succeeded, compared with about 78% of 79 commercial launches. One more government flight ending in failure would have brought its rate down to 83%. Five launches give us very little to go on.
+
+![Success rates by destination. The lines show 95% confidence intervals. They overlap in all six groups. Figure by Nevena Kolarevic using LL2 and GCAT.](images/sq1_success_by_orbit.png){#fig-orbit fig-alt="Commercial and government success rates are close for most destinations. The largest visible separation is for suborbital flights, where commercial success is around 78%." width="100%"}
+
+### How the lead changed over time
+
+[Nastassjia Durand · Individual report](https://nd-10036.github.io/STA9750-2026-FALL/individual_report.html)
+
+An average across the whole period hides change. We compared three periods using 2,882 launches, excluding the AMOS-6 explosion on the launch pad before liftoff. The sectors were almost even in 2000–2009. Commercial providers led by 6.3 percentage points in 2010–2017, then government providers led by 2.3 points in 2018–2025.
+
+Removing each new provider's first five launches reduced the recent government lead to 0.8 points. That's about a 65% reduction. When we randomly sampled the launches again 1,000 times, the gap narrowed 996 times. We treated organizations already flying by 2002 and ten successors to established programs as established providers.
+
+No single country explained the switch. We could compare both sectors in only seven of 15 country and period combinations. In China, newcomers accounted for about 90% of recent commercial launches, making it difficult to separate the two effects.
+
+![Excluding each new provider’s first five launches narrowed the 2018–2025 government lead from 2.3 to 0.8 percentage points. Nastassjia Durand, LL2.](images/sq2_slide_3_arrows.png){#fig-eras fig-alt="Gray dots include all launches and teal dots exclude newcomers’ first five. The commercial minus government gap shifted from −0.2 to +0.5 points in 2000–2009, +6.3 to +5.9 in 2010–2017, and −2.3 to −0.8 in 2018–2025." width="100%"}
+
+### How much experience matters
+
+[Kelly Kim · Individual report](https://kllykim2.github.io/STA9750-2026-FALL/individual_report.html)
+
+A nearly equal success rate doesn't mean the two sectors are the same. We counted earlier flights of each rocket configuration back to 1957 so a design already flying in 2000 wouldn't look new. We kept 2,798 launches linked to orbital attempts in GCAT. A major upgrade restarted the count.
+
+Both sectors followed a similar learning curve. Each doubling of flight experience was associated with 36% lower odds of failure for commercial rockets and 28% lower odds for government rockets. First-stage failures dropped about eightfold after the first five flights, while upper-stage failures roughly halved.
+
+The biggest surprise was commercial rocket families that started with a business. They succeeded 87% of the time in their first five flights and 98.9% afterward. With only 138 failures across the orbital sample, we can't be sure they improved more than commercial rockets that came from government programs.
+
+![Success rates rise as designs gain experience. The lines show 95% confidence intervals. Figure by Kelly Kim using LL2 and GCAT.](images/sq3_learning_curve.png){#fig-experience fig-alt="Both sectors start near 80% success on a design's first flight and reach about 95% or higher after many flights. The ranges overlap at every experience level." width="100%"}
+
+### Where failures were concentrated
+
+[Andrew Wilber · Individual report](https://andrewwilber.github.io/STA9750-2026-FALL/individual_report.html)
+
+Are failures concentrated among a small number of rocket configurations? To account for differences in launch frequency, we compared the five configurations with the most unsuccessful launches in each sector with their share of total launches. A configuration is a particular version of a rocket within a larger family.
+
+Those five configurations accounted for 21 of 81 commercial failures (25.9%) on 6.6% of launches and 20 of 74 government failures (27.0%) on 4.8% of launches. Excluding them narrowed the commercial lead from 0.38 to 0.15 percentage points. Without SpaceX, the government lead narrowed from 1.46 to 1.11 points.
+
+Neither original gap was statistically significant. The results also varied with the number of configurations excluded. Mission type and experience may help explain why failures were concentrated in those designs.
+
+![Partial and complete failures as a share of launches, including SpaceX. Andrew Wilber, LL2 and GCAT.](images/fig-adjusted-reliability-1.png){#fig-configurations fig-alt="After excluding the five configurations with the most failures per sector, commercial failure rates fall from 5.20% to 4.13% and government rates from 5.58% to 4.28%." width="100%"}
+
+### How long it took to succeed again
+
+[Christopher Orellana · Individual report](https://christopher-orellana.github.io/STA9750-2026-FALL/individual_report.html)
+
+After a launch failed, how many tries did it take to succeed again, and how long was the wait? We counted consecutive failures as one case. Both groups usually succeeded on their next try. The median wait was 109 days for government providers and 211 for commercial providers. When we followed the same rocket design, that flipped to 750 days for government and 384 for commercial.
+
+In 13 of 115 cases, the provider hadn't succeeded again by December 31, 2025. We kept the days we could observe. For a separate one-year comparison, we used only the 106 cases we could follow for a full year. Government providers succeeded in 44 of 57 cases and commercial providers in 30 of 49. The 95% confidence interval for the government lead ran from −7.4 to +39.3 points, so either group could be ahead.
+
+![Estimated median days to the next success across 115 cases, including unfinished cases. Christopher Orellana, LL2 and GCAT.](images/sq5_median_days.png){#fig-recovery fig-alt="Government and commercial median waits were 109 and 211 days with any rocket, and 750 and 384 days with the original design." width="100%"}
+
+## What the findings mean together
+
+### Why the overall lead was so small
+
+We measured how much each type of failure contributed to the gap.
+
+The 68 complete failures on each side worked out to 4.37% of commercial launches and 5.13% of government launches. That gave commercial providers a 0.76 percentage point advantage. But commercial providers had 13 partial failures compared with six for government providers. That took away 0.38 points, leaving a commercial lead of just 0.38 points.
+
+In 2018–2025, commercial providers had 47 complete failures in 957 launches, compared with 19 in 579 government launches. Complete failures alone gave government providers a 1.63-point lead. Partial failures added another 0.66 points.
+
+```{r}
+#| label: fig-gap
+#| echo: false
+#| message: false
+#| fig-width: 8
+#| fig-height: 3.6
+#| fig-alt: "For 2000 to 2025, complete failures contribute plus 0.76 points and partial failures minus 0.38, leaving plus 0.38. In 2018 to 2025 the two parts are minus 1.63 and minus 0.66, totaling minus 2.29."
+#| fig-cap: "Each gap is commercial minus government in percentage points. The first two rows add to the third within each period. These are observed differences in the team’s LL2 and GCAT records. The periods overlap."
+library(dplyr)
+library(ggplot2)
+files <- file.path("data/processed/combined_launch_tables",
+                   c("master_launches_2000_2025_gcat.csv", "master_launches_gcat_2000_2025.csv"))
+input <- files[file.exists(files)][1]
+if (is.na(input)) {
+  input <- tempfile(fileext = ".csv")
+  download.file("https://raw.githubusercontent.com/nd-10036/STA9750-launch-reliability-data/main/master_launches_2000_2025_gcat.csv",
+                input, mode = "wb", quiet = TRUE)
+}
+flights <- readr::read_csv(input, show_col_types = FALSE) |>
+  mutate(sector = if_else(provider_id == 191, "government", sector)) |>
+  filter(analysis_eligible, sector %in% c("commercial", "government"))
+stopifnot(nrow(flights) == 2883, !anyDuplicated(flights$launch_id))
+
+# Use Andrew's rankings over the full period, including his tie breakers.
+top <- flights |>
+  summarise(failures = sum(outcome != "success"), launches = n(),
+            .by = c(sector, rocket_config_id)) |>
+  group_by(sector) |>
+  arrange(desc(failures), desc(launches), rocket_config_id, .by_group = TRUE) |>
+  slice_head(n = 5) |> ungroup() |>
+  select(sector, rocket_config_id) |> mutate(listed = TRUE)
+
+# Use Nastassjia's provider histories before selecting recent launches.
+successors <- c(124, 98, 118, 163, 257, 179, 272, 95, 123, 190)
+recent <- flights |>
+  filter(launch_id != "3622669f-6e06-467a-86f3-47b56b1114c1") |>
+  arrange(launch_date) |>
+  mutate(early = min(year) > 2002 & !provider_id %in% successors & row_number() <= 5,
+         .by = provider_id) |>
+  filter(year >= 2018) |>
+  left_join(top, by = c("sector", "rocket_config_id")) |>
+  mutate(listed = coalesce(listed, FALSE))
+misses <- recent |> filter(outcome != "success")
+overlap <- misses |>
+  summarise(both = sum(early & listed), early_only = sum(early & !listed),
+            listed_only = sum(!early & listed), neither = sum(!early & !listed),
+            .by = sector) |> arrange(sector)
+stopifnot(all(overlap$both == c(14, 3)), all(overlap$early_only == c(10, 2)),
+          all(overlap$listed_only == c(5, 5)), all(overlap$neither == c(26, 10)))
+
+# A lower failure rate contributes positively to that sector's success rate.
+gap_parts <- function(data, period) {
+  shares <- data |>
+    summarise(complete = mean(outcome == "failure"), partial = mean(outcome == "partial_failure"),
+              success = mean(outcome == "success"), .by = sector) |>
+    arrange(sector)
+  gap <- 100 * c(diff(shares$complete), diff(shares$partial), -diff(shares$success))
+  stopifnot(abs(gap[1] + gap[2] - gap[3]) < 1e-8)
+  tibble(period, part = c("Complete failures", "Partial failures", "Success rate gap"), gap)
+}
+parts <- bind_rows(gap_parts(flights, "2000–2025"), gap_parts(recent, "2018–2025"))
+stopifnot(all(round(parts$gap, 2) == c(0.76, -0.38, 0.38, -1.63, -0.66, -2.29)))
+ggplot(parts, aes(x = gap, y = part)) +
+  geom_vline(xintercept = 0, colour = "#687685") +
+  geom_col(aes(fill = gap > 0), width = .45, show.legend = FALSE) +
+  geom_text(aes(label = sprintf("%+.2f", gap), hjust = ifelse(gap > 0, -.15, 1.15)),
+            colour = "#112747", size = 3.8) +
+  facet_wrap(vars(period)) +
+  scale_fill_manual(values = c("FALSE" = "#112747", "TRUE" = "#E17B39")) +
+  scale_x_continuous(limits = c(-3.35, 1.8), breaks = -3:1) +
+  scale_y_discrete(limits = rev(unique(parts$part))) +
+  labs(x = "Government ahead  ←     Percentage points     →  Commercial ahead", y = NULL) +
+  theme_minimal(base_size = 12) +
+  theme(strip.text = element_text(face = "bold", colour = "#112747"),
+        panel.grid.minor = element_blank(), panel.grid.major.y = element_blank(),
+        panel.spacing = grid::unit(1.5, "lines"))
+```
+
+### How many of the same launches were we counting?
+
+For each unsuccessful launch in 2018–2025, we checked whether it fell within a newcomer's first five flights and whether the design was one of the five with the most failures in its sector over the full study. Each launch appears once.
+
+| Unsuccessful launches in 2018–2025 | Commercial | Government |
+|:--|--:|--:|
+| Both a newcomer's early flight and a listed design | 14 | 3 |
+| Newcomer's early flight only | 10 | 2 |
+| Listed design only | 5 | 5 |
+| Neither | 26 | 10 |
+| **Total** | **55** | **20** |
+
+For commercial providers, 24 unsuccessful launches involved newcomers' early flights and 19 involved the listed designs. Adding those counts would give us 43. Since 14 were in both groups, the actual number was 29 out of 55. For government providers, it was 10 out of 20. In both sectors, about half of recent failures fell into neither group.
+
+This helps explain why the provider and the rocket need separate histories. Across Kelly's orbital sample, commercial providers had about 12 more successes per 1,000 launches. Giving both sectors the same mix of new and experienced designs reduced that to about ten. A new provider can fly an established design, and an established provider can be flying a new rocket. Matching orbits alone also left a small, uncertain difference. These comparisons answer different questions, so we can't add their effects together.
+
+We also chose the five designs based on failures we had already observed. Removing them shows how much they affected the historical record. It doesn't tell us which five will have the most trouble next year.
+
+In 22 of the 44 government cases with a success within a year, only a different design succeeded that year. A customer who needs the original design could still be waiting. Some designs may never return.
+
+## What we'd look at next
+
+We'd compare rockets with similar experience flying similar missions in the same period. As more providers build a track record, we could repeat the country comparison using only established providers and check whether failures are still concentrated in the same designs. That would also give us more evidence about how quickly start-up rockets improve.
+
+We'd also compare the launch schedule before each failure with actual flight dates and check which designs were retired. If the next flight was already a year away, a year between launches tells us very little about how much time the failure cost.
+
+## References
+
+- Ayala Fernández, L., Wiedemann, C., & Braun, V. (2022). [Analysis of space launch vehicle failures and post-mission disposal statistics](https://doi.org/10.1007/s42496-022-00118-5). *Aerotecnica Missili & Spazio*.
+- Go, S., Lawrence, S. L., Mathias, D. L., & Powell, R. (2017). [Mission success of U.S. launch vehicle flights from a propulsion stage-based perspective, 1980–2015](https://ntrs.nasa.gov/api/citations/20170009844/downloads/20170009844.pdf). NASA Ames Research Center.
+- Guikema, S. D., & Paté-Cornell, M. E. (2005). [Probability of infancy problems for space launch vehicles](https://doi.org/10.1016/j.ress.2004.06.001). *Reliability Engineering & System Safety*.
+- Moore, M. (2019). [Launch mission success](https://aerospace.org/getting-it-right/jun-2019/launch-mission-success). The Aerospace Corporation.
+- Uri, J. (2023). [35 years ago, STS-26 returns the space shuttle to flight](https://www.nasa.gov/history/35-years-ago-sts-26-returns-the-space-shuttle-to-flight/). NASA.
+- Wagenblast, B. N. (2024). [Statistical reliability estimation of space launch vehicles](https://scholar.afit.edu/etd/7899). Air Force Institute of Technology.
+- Wagenblast, B. N., & Bettinger, R. A. (2024). [Statistical reliability estimation of space launch vehicles: 2000–2022](https://doi.org/10.1016/j.jsse.2024.10.001). *Journal of Space Safety Engineering*, 573–589.

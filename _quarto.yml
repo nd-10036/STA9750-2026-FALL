@@ -24,8 +24,8 @@ website:
             href: mp02.qmd
       - text: Group Project
         menu:
-          # - href: https://LINK-TO-SUMMARY-REPORT
-            # text: "Group Summary Report"
+          - href: individual_report.qmd
+            text: "Group Summary Report"
           - href: individual_report.qmd
             text: "Individual Report"
           
