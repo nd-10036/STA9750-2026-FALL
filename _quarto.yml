@@ -24,7 +24,7 @@ website:
             href: mp02.qmd
       - text: Group Project
         menu:
-          - href: individual_report.qmd
+          - href: summary_report.qmd
             text: "Group Summary Report"
           - href: individual_report.qmd
             text: "Individual Report"
